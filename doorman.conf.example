@@ -1,0 +1,16 @@
+# ~/.config/doorman/doorman.conf  (every line is optional; these are the defaults)
+[doorman]
+answer_seconds = 1
+wait_seconds = 6
+ring_seconds = 25
+max_message_seconds = 120
+greeting = ~/.local/share/doorman/greeting.wav
+ringing = ~/.local/share/doorman/ringing.wav
+sorry = ~/.local/share/doorman/sorry.wav
+beep = ~/.local/share/doorman/beep.wav
+messages = ~/Voicemail
+# sound to the caller / the caller's voice to a file / alert you / notification
+play = pw-play {file}
+record = pw-record --channels 1 {file}
+ring = pw-play /usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga
+notify = notify-send Doorman '{text}'
