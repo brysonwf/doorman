@@ -1,5 +1,7 @@
 # ~/.config/doorman/doorman.conf  (every line is optional; these are the defaults)
 [doorman]
+# which phone lines Doorman answers: modem (cell calls), sip (baresip); e.g. "modem, sip"
+lines = modem
 answer_seconds = 1
 wait_seconds = 6
 ring_seconds = 25
@@ -9,8 +11,14 @@ ringing = ~/.local/share/doorman/ringing.wav
 sorry = ~/.local/share/doorman/sorry.wav
 beep = ~/.local/share/doorman/beep.wav
 messages = ~/Voicemail
-# sound to the caller / the caller's voice to a file / alert you / notification
-play = pw-play {file}
-record = pw-record --channels 1 {file}
+# alert you, the owner / desktop notification
 ring = pw-play /usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga
 notify = notify-send Doorman '{text}'
+# modem line: sound to the caller / the caller's voice to a file
+play = pw-play {file}
+record = pw-record --channels 1 {file}
+# sip line: baresip's ctrl_tcp address, a long silent file (made on first run), and the real mic/speaker for taking calls
+sip_control = 127.0.0.1:4444
+sip_silence = ~/.local/share/doorman/silence.wav
+sip_talk_source = pulse,
+sip_talk_player = pulse,

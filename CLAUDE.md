@@ -1,7 +1,9 @@
 # doorman
 Call screener / answering machine for a Linux phone (ModemManager over D-Bus). Read README.md.
-- One program: `doorman` (Python, PyGObject), under 300 lines. Flow: ringing -> pick up -> greeting -> 1 rings the owner
-  (`--take` steps aside) / no key -> beep -> record -> hang up; caller hang-up ends it.
-- Check every change: `python3 test/test_doorman.py` in WSL Ubuntu (python3-gi, python3-dbusmock, dbus). All must pass.
+- `doorman` (entry) + `doormanlib/`: screener.py = the flow (pick up -> greeting -> 1 rings the owner, `--take` steps aside /
+  no key -> beep -> record); one file per line: modem.py (ModemManager), sip.py (baresip ctrl_tcp). Files under 300 lines.
+- Check every change in WSL Ubuntu: `python3 test/test_doorman.py` (python3-gi, python3-dbusmock) and, with Asterisk from
+  brysonslife/phone-pbx running, `test/test_sip.py` (see its docstring). All must pass. Stop Asterisk + baresip after.
+- Google Voice has no answering API: it forwards to the cell or SIP line.
 - Public-ready repo: no personal info (no names, numbers, emails) anywhere, sample numbers use 555.
 - Target hardware: Surface Duo 2 on postmarketOS (see the surface-duo-windows repo for its Linux state).

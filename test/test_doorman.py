@@ -30,7 +30,7 @@ class DoormanTest(dbusmock.DBusTestCase):
         conf = os.path.join(self.tmp, "doorman.conf")
         with open(conf, "w") as f:
             f.write("[doorman]\nanswer_seconds = 0.5\nwait_seconds = 1\nring_seconds = 2\nmax_message_seconds = 2\n"
-                    f"messages = {self.tmp}/msgs\nplay = sleep 1\nring = sleep 30\nnotify = true\n"
+                    f"lines = modem\nmessages = {self.tmp}/msgs\nplay = sleep 1\nring = sleep 30\nnotify = true\n"
                     "record = sh -c 'echo audio > \"$0\"; exec sleep 30' {file}\n")
         self.doorman = subprocess.Popen([sys.executable, DOORMAN, "--session-bus", "--config", conf], env=self.env,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

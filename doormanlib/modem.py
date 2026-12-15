@@ -1,0 +1,78 @@
+"""Cell calls through ModemManager (system D-Bus). Sounds go to/from the call with the `play` / `record` commands."""
+import os, subprocess
+from gi.repository import Gio, GLib
+from .util import log, command, stop_procs
+
+MM = "org.freedesktop.ModemManager1"
+VOICE, CALL = MM + ".Modem.Voice", MM + ".Call"
+RINGING_IN, TERMINATED, INCOMING = 3, 7, 1          # MMCallState / MMCallDirection
+
+
+class ModemLine:
+    name = "modem"
+
+    def __init__(self, screener, cfg, bus):
+        self.s, self.cfg, self.bus, self.procs = screener, cfg, bus, {}
+        sub = lambda iface, sig, fn: bus.signal_subscribe(None, iface, sig, None, None, Gio.DBusSignalFlags.NONE, fn)
+        sub(VOICE, "CallAdded", self._added)
+        sub(CALL, "StateChanged", self._state)
+        sub(CALL, "DtmfReceived", lambda _c, _s, path, _i, _n, p: self.s.key(path, p.unpack()[0]))
+
+    def _prop(self, path, name):
+        r = self.bus.call_sync(MM, path, "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", (CALL, name)),
+                               GLib.VariantType("(v)"), Gio.DBusCallFlags.NONE, 5000, None)
+        return r.unpack()[0]
+
+    def _method(self, path, name):
+        try:
+            self.bus.call_sync(MM, path, CALL, name, None, None, Gio.DBusCallFlags.NONE, 10000, None)
+            return True
+        except GLib.Error as e:
+            log(f"modem {name} failed: {e.message}")
+            return False
+
+    def _added(self, _c, _s, _p, _i, _n, params):
+        path = params.unpack()[0]
+        try:
+            if self._prop(path, "Direction") == INCOMING and self._prop(path, "State") == RINGING_IN:
+                self.s.incoming(self, path, self._prop(path, "Number"))
+        except GLib.Error as e:
+            log(f"modem: could not read call {path}: {e.message}")
+
+    def _state(self, _c, _s, path, _i, _n, params):
+        if params.unpack()[1] == TERMINATED:
+            self.s.ended(path)
+
+    # ---- line API ----
+    def ringing(self, cid):
+        try:
+            return self._prop(cid, "State") == RINGING_IN
+        except GLib.Error:
+            return False
+
+    def accept(self, cid):
+        return self._method(cid, "Accept")
+
+    def hangup(self, cid):
+        self._method(cid, "Hangup")
+
+    def _spawn(self, cid, argv, done=None):
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
+        self.procs.setdefault(cid, []).append(p)
+        if done:
+            GLib.child_watch_add(GLib.PRIORITY_DEFAULT, p.pid, lambda *_: done())
+
+    def play(self, cid, path, done):
+        if "{file}" in self.cfg["play"] and not os.path.exists(path):
+            log(f"no sound at {path}; skipping it")
+            return GLib.idle_add(lambda: done() and False)
+        self._spawn(cid, command(self.cfg["play"], file=path), done)
+
+    def record(self, cid, path):
+        self._spawn(cid, command(self.cfg["record"], file=path))
+
+    def stop(self, cid):
+        stop_procs(self.procs.pop(cid, []))
+
+    def take(self, cid):
+        pass                      # the call is already on this phone: you talk in the phone app

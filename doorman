@@ -1,47 +1,32 @@
 #!/usr/bin/env python3
-"""Doorman: a call screener / answering machine for a Linux phone (ModemManager over D-Bus).
+"""Doorman: a call screener and answering machine for a Linux phone. It picks up first:
+"Press 1 to ring the phone, or stay on the line to leave a message." Lines: cell (ModemManager) and SIP (baresip);
+Google Voice and others come in by forwarding to one of them. See README.md.
 
-Doorman picks up first. The caller hears the greeting ("press 1 to ring the phone, or stay on the line to leave a
-message"):
-  - presses 1 -> Doorman rings the phone (the `ring` command) and steps aside once you take the call
-    (`doorman --take`, e.g. from the notification). Not taken within ring_seconds -> "sorry", then a message.
-  - presses nothing for wait_seconds after the greeting -> beep, record a message (up to max_message_seconds).
-  - hangs up -> nothing is saved.
-Messages go to `messages` as <time>_<number>.wav plus a .json beside it, with a desktop notification.
-
-Usage: doorman [--config FILE] [--session-bus]      run the screener
-       doorman --take                                you took the call: Doorman stops ringing and leaves it alone
+Usage: doorman [--config FILE] [--session-bus]      run (--session-bus: tests with a fake ModemManager)
+       doorman --take                                you took the call: Doorman stops ringing and steps aside
 """
-import argparse, configparser, json, os, re, shlex, signal, subprocess, sys, time
-from datetime import datetime
+import argparse, configparser, os, signal, sys
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from gi.repository import Gio, GLib
+from doormanlib.screener import Screener, TAKE
+from doormanlib.util import log
 
-MM = "org.freedesktop.ModemManager1"
-VOICE, CALL = MM + ".Modem.Voice", MM + ".Call"
-RINGING_IN, ACTIVE, TERMINATED = 3, 4, 7          # MMCallState
-INCOMING = 1                                        # MMCallDirection
-RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
-TAKE = os.path.join(RUN, "doorman-take")
 SOUNDS = "~/.local/share/doorman"
 DEFAULTS = {
-    "answer_seconds": "1",          # pick up after this many seconds of ringing
-    "wait_seconds": "6",            # after the greeting, wait this long for a key
-    "ring_seconds": "25",           # after "1", ring the phone this long
-    "max_message_seconds": "120",
-    "greeting": SOUNDS + "/greeting.wav",    # "Press 1 to ring the phone, or stay on the line to leave a message."
-    "ringing": SOUNDS + "/ringing.wav",      # to the caller after 1: "Ringing them now, please hold."
-    "sorry": SOUNDS + "/sorry.wav",          # "They can't come to the phone. Leave a message after the beep."
-    "beep": SOUNDS + "/beep.wav",
+    "lines": "modem",               # modem, sip (comma list)
+    "answer_seconds": "1", "wait_seconds": "6", "ring_seconds": "25", "max_message_seconds": "120",
+    "greeting": SOUNDS + "/greeting.wav", "ringing": SOUNDS + "/ringing.wav",
+    "sorry": SOUNDS + "/sorry.wav", "beep": SOUNDS + "/beep.wav",
     "messages": "~/Voicemail",
-    "play": "pw-play {file}",                                     # sound to the caller
-    "record": "pw-record --channels 1 {file}",                    # the caller's voice to a file
+    "play": "pw-play {file}",                                  # modem: sound to the caller
+    "record": "pw-record --channels 1 {file}",                 # modem: the caller's voice to a file
     "ring": "pw-play /usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga",   # alert you, the owner
     "notify": "notify-send Doorman '{text}'",
+    "sip_control": "127.0.0.1:4444",                           # baresip ctrl_tcp
+    "sip_silence": SOUNDS + "/silence.wav",                    # made on first run
+    "sip_talk_source": "pulse,", "sip_talk_player": "pulse,",  # baresip devices once you take a SIP call
 }
-
-
-def log(*a):
-    print(datetime.now().strftime("%H:%M:%S"), *a, flush=True)
 
 
 def load_config(path):
@@ -52,198 +37,36 @@ def load_config(path):
     return cp["doorman"]
 
 
-def command(template, **values):
-    """Split the template first, then fill each argument: a caller's number can never become shell code."""
-    return [arg.format(**values) for arg in shlex.split(template)]
-
-
-class Doorman:
-    def __init__(self, bus, cfg):
-        self.bus, self.cfg, self.calls = bus, cfg, {}
-        self.messages = os.path.expanduser(cfg["messages"])
-        os.makedirs(self.messages, exist_ok=True)
-        sub = lambda iface, name, fn: bus.signal_subscribe(None, iface, name, None, None, Gio.DBusSignalFlags.NONE, fn)
-        sub(VOICE, "CallAdded", self.on_call_added)
-        sub(CALL, "StateChanged", self.on_state)
-        sub(CALL, "DtmfReceived", self.on_key)
-
-    # ---- D-Bus helpers ----
-    def prop(self, path, name):
-        r = self.bus.call_sync(MM, path, "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", (CALL, name)),
-                               GLib.VariantType("(v)"), Gio.DBusCallFlags.NONE, 5000, None)
-        return r.unpack()[0]
-
-    def method(self, path, name):
-        try:
-            self.bus.call_sync(MM, path, CALL, name, None, None, Gio.DBusCallFlags.NONE, 10000, None)
-            return True
-        except GLib.Error as e:
-            log(f"{name} failed: {e.message}")
-            return False
-
-    # ---- small tools ----
-    def later(self, path, seconds, fn):
-        c = self.calls[path]
-        if c.get("timer"):
-            GLib.source_remove(c["timer"])
-        c["timer"] = GLib.timeout_add(int(seconds * 1000), lambda: (c.pop("timer", None), fn(path))[1] and False)
-
-    def stop_procs(self, c):
-        for p in c["procs"]:
-            if p.poll() is None:
-                p.send_signal(signal.SIGINT)    # pw-record finishes the file on SIGINT
-                try:
-                    p.wait(3)
-                except subprocess.TimeoutExpired:
-                    p.kill()
-        c["procs"] = []
-
-    def spawn(self, path, argv, then=None):
-        c = self.calls.get(path)
-        if not c:
-            return None
-        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
-        c["procs"].append(p)
-        stage = c["stage"]
-        def done(*_):
-            if then and path in self.calls and self.calls[path]["stage"] == stage:
-                then(path)
-        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, p.pid, done)
-        return p
-
-    def play(self, path, name, then=None):
-        f = os.path.expanduser(self.cfg[name])
-        if "{file}" in self.cfg["play"] and not os.path.exists(f):
-            log(f"no {name} sound at {f}; skipping it")
-            if then:
-                GLib.idle_add(lambda: then(path) if path in self.calls else None)
-            return
-        self.spawn(path, command(self.cfg["play"], file=f, number=self.calls[path]["number"]), then)
-
-    def notify(self, text):
-        try:
-            subprocess.Popen(command(self.cfg["notify"], text=text))
-        except OSError as e:
-            log(f"notify failed: {e}")
-
-    # ---- call flow ----
-    def on_call_added(self, _c, _s, _p, _i, _n, params):
-        path = params.unpack()[0]
-        try:
-            direction, state, number = self.prop(path, "Direction"), self.prop(path, "State"), self.prop(path, "Number")
-        except GLib.Error as e:
-            return log(f"new call {path}: could not read it: {e.message}")
-        if direction != INCOMING or state != RINGING_IN:
-            return
-        self.calls[path] = {"number": number or "unknown", "procs": [], "stage": "ringing"}
-        log(f"call from {number or 'unknown'}; picking up in {self.cfg['answer_seconds']}s")
-        self.later(path, self.cfg.getfloat("answer_seconds"), self.pick_up)
-
-    def pick_up(self, path):
-        c = self.calls[path]
-        try:
-            state = self.prop(path, "State")
-        except GLib.Error:
-            state = TERMINATED
-        if state != RINGING_IN:      # answered on the phone already, or gone
-            log(f"{c['number']}: not ringing any more, leaving it")
-            return self.calls.pop(path, None)
-        if not self.method(path, "Accept"):
-            return self.calls.pop(path, None)
-        c.update(stage="greeting", answered=time.time())
-        log(f"picked up {c['number']}; greeting")
-        self.play(path, "greeting", lambda p: self.later(p, self.cfg.getfloat("wait_seconds"), self.leave_message))
-
-    def on_key(self, _c, _s, path, _i, _n, params):
-        c = self.calls.get(path)
-        digit = params.unpack()[0]
-        if not c or c["stage"] != "greeting" or digit != "1":
-            return
-        log(f"{c['number']} pressed 1: ringing the phone")
-        self.stop_procs(c)
-        c["stage"] = "ringing-owner"
-        try:
-            os.remove(TAKE)
-        except FileNotFoundError:
-            pass
-        self.notify(f"Call from {c['number']}: take it on the phone, then tap Take (doorman --take)")
-        self.play(path, "ringing")
-        self.spawn(path, command(self.cfg["ring"], number=c["number"]))
-        c["ring_until"] = time.time() + self.cfg.getfloat("ring_seconds")
-        self.later(path, 0.5, self.check_taken)
-
-    def check_taken(self, path):
-        c = self.calls[path]
-        if os.path.exists(TAKE):
-            os.remove(TAKE)
-            log(f"you took the call from {c['number']}; stepping aside")
-            self.stop_procs(c)
-            self.calls.pop(path, None)
-        elif time.time() >= c["ring_until"]:
-            log(f"not taken; {c['number']} can leave a message")
-            self.stop_procs(c)
-            c["stage"] = "sorry"
-            self.play(path, "sorry", self.leave_message)
-        else:
-            self.later(path, 0.5, self.check_taken)
-
-    def leave_message(self, path):
-        c = self.calls.get(path)
-        if not c or c["stage"] == "recording":
-            return
-        c["stage"] = "beep"
-        self.play(path, "beep", self.start_recording)
-
-    def start_recording(self, path):
-        c = self.calls[path]
-        c["stage"] = "recording"
-        stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-        c["file"] = os.path.join(self.messages, f"{stamp}_{re.sub(r'[^0-9+]', '', c['number']) or 'unknown'}.wav")
-        c["recorded"] = time.time()
-        log(f"recording message from {c['number']}")
-        self.spawn(path, command(self.cfg["record"], file=c["file"], number=c["number"]))
-        self.later(path, self.cfg.getfloat("max_message_seconds"), lambda p: self.finish(p, hang_up=True))
-
-    def on_state(self, _c, _s, path, _i, _n, params):
-        _old, new, _reason = params.unpack()
-        if path in self.calls and new == TERMINATED:
-            log(f"{self.calls[path]['number']} hung up")
-            self.finish(path, hang_up=False)
-
-    def finish(self, path, hang_up):
-        c = self.calls.pop(path, None)
-        if not c:
-            return
-        if c.get("timer"):
-            GLib.source_remove(c["timer"])
-        self.stop_procs(c)
-        if hang_up:
-            self.method(path, "Hangup")
-        f = c.get("file")
-        if f and os.path.exists(f) and os.path.getsize(f) > 0:
-            meta = {"number": c["number"], "when": datetime.now().isoformat(timespec="seconds"),
-                    "seconds": round(time.time() - c["recorded"]), "file": os.path.basename(f)}
-            with open(f[:-4] + ".json", "w") as out:
-                json.dump(meta, out, indent=1)
-            log(f"saved message from {c['number']}: {f}")
-            self.notify(f"New message from {c['number']}")
-
-
 def main():
-    ap = argparse.ArgumentParser(description="Call screener / answering machine for ModemManager phones")
+    ap = argparse.ArgumentParser(description="Call screener / answering machine for Linux phones")
     ap.add_argument("--config", default=os.path.expanduser("~/.config/doorman/doorman.conf"))
-    ap.add_argument("--session-bus", action="store_true", help="use the session bus (tests)")
-    ap.add_argument("--take", action="store_true", help="you took the call: stop ringing, leave it alone")
+    ap.add_argument("--session-bus", action="store_true", help="modem line on the session bus (tests)")
+    ap.add_argument("--take", action="store_true", help="you took the call: stop ringing, step aside")
     a = ap.parse_args()
     if a.take:
         open(TAKE, "w").close()
         return 0
-    bus = Gio.bus_get_sync(Gio.BusType.SESSION if a.session_bus else Gio.BusType.SYSTEM, None)
-    Doorman(bus, load_config(a.config))
-    log("doorman waiting for calls")
+    cfg = load_config(a.config)
+    screener = Screener(cfg)
+    lines = [x.strip() for x in cfg["lines"].split(",") if x.strip()]
+    for name in lines:
+        if name == "modem":
+            from doormanlib.modem import ModemLine
+            ModemLine(screener, cfg, Gio.bus_get_sync(Gio.BusType.SESSION if a.session_bus else Gio.BusType.SYSTEM, None))
+        elif name == "sip":
+            from doormanlib.sip import SipLine
+            SipLine(screener, cfg)
+        else:
+            log(f"unknown line '{name}' (known: modem, sip)")
+    log(f"doorman waiting for calls on: {', '.join(lines)}")
     loop = GLib.MainLoop()
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
+    try:
+        from gi.repository import GLibUnix
+        on_signal = GLibUnix.signal_add
+    except ImportError:            # older PyGObject
+        on_signal = GLib.unix_signal_add
+    on_signal(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
+    on_signal(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
     loop.run()
 
 

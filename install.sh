@@ -1,9 +1,12 @@
 #!/bin/sh
-# Installs Doorman for the current user's phone session (postmarketOS / Phosh, or any ModemManager phone).
+# Installs Doorman for the current user's phone session (postmarketOS / Phosh, or any Linux phone).
 #   sh install.sh
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
-doas install -m 755 "$here/doorman" /usr/local/bin/doorman 2>/dev/null || sudo install -m 755 "$here/doorman" /usr/local/bin/doorman
+as_root() { doas "$@" 2>/dev/null || sudo "$@"; }
+as_root mkdir -p /usr/local/lib/doorman
+as_root cp -r "$here/doorman" "$here/doormanlib" /usr/local/lib/doorman/
+as_root ln -sf /usr/local/lib/doorman/doorman /usr/local/bin/doorman
 mkdir -p ~/.config/doorman ~/.local/share/doorman ~/.config/autostart ~/Voicemail
 [ -f ~/.config/doorman/doorman.conf ] || cp "$here/doorman.conf.example" ~/.config/doorman/doorman.conf
 [ -d "$here/sounds" ] && cp "$here"/sounds/*.wav ~/.local/share/doorman/ 2>/dev/null || true
@@ -16,4 +19,4 @@ Exec=/usr/local/bin/doorman
 X-GNOME-Autostart-enabled=true
 NoDisplay=true
 DESKTOP
-echo "Installed. Starts with the next login (or run: doorman). Sounds go in ~/.local/share/doorman/."
+echo "Installed. Starts with the next login (or run: doorman). Lines and sounds: ~/.config/doorman/doorman.conf"

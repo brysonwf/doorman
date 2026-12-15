@@ -1,0 +1,143 @@
+"""The call flow, the same for every kind of line.
+ringing -> pick up -> greeting -> caller presses 1 -> ring the owner -> taken (line.take) or sorry -> message
+                                 \-> no key for wait_seconds -> beep -> record a message -> hang up
+The caller hanging up ends it at any point; only recorded messages are saved."""
+import json, os, re, subprocess, time
+from datetime import datetime
+from gi.repository import GLib
+from .util import log, command, stop_procs
+
+RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+TAKE = os.path.join(RUN, "doorman-take")
+
+
+class Screener:
+    def __init__(self, cfg):
+        self.cfg, self.calls = cfg, {}
+        self.messages = os.path.expanduser(cfg["messages"])
+        os.makedirs(self.messages, exist_ok=True)
+
+    # ---- helpers ----
+    def sound(self, name):
+        return os.path.expanduser(self.cfg[name])
+
+    def later(self, cid, seconds, fn):
+        c = self.calls[cid]
+        if c.get("timer"):
+            GLib.source_remove(c["timer"])
+        def fire():
+            c.pop("timer", None)
+            if cid in self.calls:
+                fn(cid)
+            return False
+        c["timer"] = GLib.timeout_add(int(seconds * 1000), fire)
+
+    def play(self, cid, name, then=None):
+        """Play a sound to the caller; `then` runs when it ends, unless the call moved on meanwhile."""
+        c = self.calls[cid]
+        stage = c["stage"]
+        def done():
+            if then and cid in self.calls and self.calls[cid]["stage"] == stage:
+                then(cid)
+        c["line"].play(cid, self.sound(name), done)
+
+    def notify(self, text):
+        try:
+            subprocess.Popen(command(self.cfg["notify"], text=text))
+        except OSError as e:
+            log(f"notify failed: {e}")
+
+    # ---- events from the lines ----
+    def incoming(self, line, cid, number):
+        if cid in self.calls:
+            return
+        self.calls[cid] = {"line": line, "number": number or "unknown", "stage": "ringing", "procs": []}
+        log(f"{line.name}: call from {number or 'unknown'}; picking up in {self.cfg['answer_seconds']}s")
+        self.later(cid, self.cfg.getfloat("answer_seconds"), self.pick_up)
+
+    def key(self, cid, digit):
+        c = self.calls.get(cid)
+        if not c or c["stage"] != "greeting" or digit != "1":
+            return
+        log(f"{c['number']} pressed 1: ringing the phone")
+        c["line"].stop(cid)
+        c["stage"] = "ringing-owner"
+        try:
+            os.remove(TAKE)
+        except FileNotFoundError:
+            pass
+        self.notify(f"Call from {c['number']}: tap Take to answer (doorman --take)")
+        self.play(cid, "ringing")
+        c["procs"].append(subprocess.Popen(command(self.cfg["ring"], number=c["number"]), stdin=subprocess.DEVNULL))
+        c["ring_until"] = time.time() + self.cfg.getfloat("ring_seconds")
+        self.later(cid, 0.5, self.check_taken)
+
+    def ended(self, cid):
+        if cid in self.calls:
+            log(f"{self.calls[cid]['number']} hung up")
+            self.finish(cid, hang_up=False)
+
+    # ---- flow ----
+    def pick_up(self, cid):
+        c = self.calls[cid]
+        if not c["line"].ringing(cid) or not c["line"].accept(cid):
+            log(f"{c['number']}: answered elsewhere or gone, leaving it")
+            self.calls.pop(cid, None)
+            return
+        c.update(stage="greeting", answered=time.time())
+        log(f"picked up {c['number']}; greeting")
+        self.play(cid, "greeting", lambda i: self.later(i, self.cfg.getfloat("wait_seconds"), self.leave_message))
+
+    def check_taken(self, cid):
+        c = self.calls[cid]
+        if os.path.exists(TAKE):
+            os.remove(TAKE)
+            log(f"you took the call from {c['number']}; stepping aside")
+            stop_procs(c["procs"])
+            c["line"].stop(cid)
+            c["line"].take(cid)
+            self.calls.pop(cid, None)
+        elif time.time() >= c["ring_until"]:
+            log(f"not taken; {c['number']} can leave a message")
+            stop_procs(c["procs"])
+            c["line"].stop(cid)
+            c["stage"] = "sorry"
+            self.play(cid, "sorry", self.leave_message)
+        else:
+            self.later(cid, 0.5, self.check_taken)
+
+    def leave_message(self, cid):
+        c = self.calls.get(cid)
+        if not c or c["stage"] in ("beep", "recording"):
+            return
+        c["stage"] = "beep"
+        self.play(cid, "beep", self.start_recording)
+
+    def start_recording(self, cid):
+        c = self.calls[cid]
+        c["stage"] = "recording"
+        stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+        c["file"] = os.path.join(self.messages, f"{stamp}_{re.sub(r'[^0-9+]', '', c['number']) or 'unknown'}.wav")
+        c["recorded"] = time.time()
+        log(f"recording message from {c['number']}")
+        c["line"].record(cid, c["file"])
+        self.later(cid, self.cfg.getfloat("max_message_seconds"), lambda i: self.finish(i, hang_up=True))
+
+    def finish(self, cid, hang_up):
+        c = self.calls.pop(cid, None)
+        if not c:
+            return
+        if c.get("timer"):
+            GLib.source_remove(c["timer"])
+        stop_procs(c["procs"])
+        c["line"].stop(cid)
+        if hang_up:
+            c["line"].hangup(cid)
+        f = c.get("file")
+        if f and os.path.exists(f) and os.path.getsize(f) > 0:
+            meta = {"number": c["number"], "line": c["line"].name, "when": datetime.now().isoformat(timespec="seconds"),
+                    "seconds": round(time.time() - c["recorded"]), "file": os.path.basename(f)}
+            with open(f[:-4] + ".json", "w") as out:
+                json.dump(meta, out, indent=1)
+            log(f"saved message from {c['number']}: {f}")
+            self.notify(f"New message from {c['number']}")

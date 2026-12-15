@@ -1,0 +1,11 @@
+# ~/.baresip/config for Doorman's SIP line (merge into an existing one). Put your SIP account in ~/.baresip/accounts:
+#   <sip:YOUR_USER@YOUR_PROVIDER>;auth_pass=YOUR_PASSWORD;regint=600
+module g711.so
+module aufile.so
+module_app account.so
+module_app menu.so
+module_app ctrl_tcp.so
+ctrl_tcp_listen 127.0.0.1:4444
+# Doorman switches sounds in and out of the call; it starts silent (run doorman once to create the file)
+audio_source aufile,/home/YOU/.local/share/doorman/silence.wav
+audio_player aufile,/tmp/doorman-out.wav
