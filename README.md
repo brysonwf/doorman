@@ -56,9 +56,20 @@ Cell: no key leaves a message, press 1 + take, press 1 not taken, other keys ign
 on the phone first. SIP: a real call leaves a real voicemail; a caller pressing 1 rings the phone. All 8 pass (baresip 1.1).
 
 ## Status
-Cell line tested against a fake ModemManager; SIP line tested with real SIP calls (Asterisk + baresip 1.1). On real hardware, still to check: that the modem reports caller key
-presses (`DtmfReceived`; modem dependent), and that `pw-play` / `pw-record` reach the call audio on the Duo 2 (Qualcomm
-voice calls on mainline are still settling).
+Cell line tested against a fake ModemManager; SIP line tested with real SIP calls (Asterisk + baresip 1.1).
+
+**Duo 2 on OpenDuo (checked 2026-12-16 against OpenDuo's 2026-12-15 preview):** calls work both ways over VoLTE (or
+2G) through OpenDuo's own ModemManager build, with wake on calls, so ringing, `Accept` and `Hangup` fit. But call
+audio runs microphone -> ADSP vocproc -> modem with "no audio data crosses Linux" (OpenDuo docs/hardware/audio.md), so
+on the **cell line** `pw-play` / `pw-record` cannot reach the call: no greeting, no recorded message. DTMF "works in
+both directions" there; whether ModemManager raises `DtmfReceived` for the caller's keys is untested. Ways forward:
+1. **SIP line for screening (works today):** forward Google Voice / the number to a SIP line; baresip's audio is
+   ordinary software audio, all of Doorman works.
+2. **In-call playback + record in the kernel:** Qualcomm phones do this with the DSP's "incall music" (uplink inject)
+   and "incall record" ports; OpenDuo's q6voice patches do not have them yet (ask upstream / add them).
+3. **Speakerphone fallback:** put the call on speaker, play the greeting out loud so the mic carries it; poor quality.
+To test on the phone: update it (Settings > Updates, 2026-12-15 preview), run `doorman`, call it, press 1; watch the log
+for the key, and listen for the greeting.
 
 ## License
 GPL-2.0, like Hingeboard.
