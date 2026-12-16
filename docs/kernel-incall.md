@@ -37,6 +37,23 @@ talk (USB 3 lanes were already bad, hardware README). OpenDuo boots by fastboot 
 boot-debian.sh on branch worktree-duo2-debian), so no OpenDuo and no kernel testing until the port is repaired.
 Wi-Fi adb still works in Android (192.168.86.166, already paired with downstairsHP). Phone is not rooted.
 
+## Design (2026-12-16, from OpenDuo's tree + LineageOS android_kernel_qcom_sm8350 techpack/audio)
+Build tree: tools/kernel/setup-build.sh (WSL, ~/duo2k): v7.3.4 + OpenDuo's 149 patches apply cleanly.
+- q6cvs.c is only a probe stub. Add `q6cvs_session_create()`: VSS_ISTREAM_CMD_CREATE_PASSIVE_CONTROL_SESSION
+  (0x00011140) with the path's name, same table as q6mvm_session_name() (VoiceMMode1 = "11C05000", the stock
+  Duo path "voicemmode1-call"; downstream names CVS sessions exactly like MVM ones). Create it after
+  q6mvm_start() (call up). Test both "11C05000" and "default modem voice".
+- Commands on that CVS handle: VSS_IPLAYBACK_CMD_START 0x000112BD {u16 port_id = 0xFFFF default (0x8005)} /
+  STOP 0x00011239; VSS_IRECORD_CMD_START 0x000112BE {rx_tap, tx_tap (0x10F79 stream end / 0x10F78 none),
+  port_id 0xFFFF, mode} / STOP 0x00011237. Downlink-only record = caller's voice (rx tap only).
+- Mainline has no AFE pseudo-ports: add VOICE_PLAYBACK_TX 0x8005, VOICE_RECORD_RX 0x8003, VOICE_RECORD_TX 0x8004
+  to q6dsp-lpass-ports (+ dt-bindings ids) and q6afe (pseudo port config), so an ASM stream (MultiMedia9) can be
+  routed there by q6routing.
+- q6routing / q6voice-dai: mixer controls named like stock (`Incall_Music Audio Mixer MultiMedia9`,
+  `MultiMedia9 Mixer VOC_REC_UL` / `VOC_REC_DL`); the BE start sends the CVS start command.
+- UCM (OpenDuo rootfs ucm2 SurfaceDuo2-VoiceCall.conf): devices "Call playback" + "Call record" so PipeWire
+  exposes them; Doorman's play/record target those.
+
 ## Plan
 1. Phone on the 2026-12-15 preview. During a live call, try the CVS passive session by name (a test module or a debugfs
    hook in q6voice): does it exist once the modem has started the call? (OpenDuo may have tried only before a call.)
