@@ -21,6 +21,22 @@ On OpenDuo, cell call audio runs microphone -> ADSP vocproc (CVP) -> modem; "no 
   `VOICE_RECORD_TX` (0x8004, uplink) into an ASM capture stream.
 - (opcodes to confirm from the downstream sm8350 "lahaina" audio-kernel source before use)
 
+## Stock Android on this Duo (read over Wi-Fi adb 2026-12-16, /vendor/etc, Android 12)
+- In-call music: front end MultiMedia9 (PCM device 23, USECASE_INCALL_MUSIC_UPLINK) with mixer path
+  `incall_music_uplink` = `Incall_Music Audio Mixer MultiMedia9` = 1 (the downstream VOICE_PLAYBACK_TX back end).
+- In-call record: MultiMedia9 capture (PCM 23, USECASE_INCALL_REC_UPLINK / _DOWNLINK / _UPLINK_AND_DOWNLINK) with
+  `MultiMedia9 Mixer VOC_REC_UL` (your side) and/or `VOC_REC_DL` (the caller) = 1.
+- So the stock firmware serves both on this modem; downstream drives them through the CVS ("default modem voice")
+  session, which suggests OpenDuo's missing passive CVS is a timing / naming / CVD 2.3 detail, not a firmware limit.
+- Copies of mixer_paths.xml, audio_platform_info.xml, audio_policy_configuration.xml: surface-duo-windows
+  artifacts/local/duo2/stock-audio/ (local only, not committed: vendor files).
+
+## Blocker found 2026-12-16: the Duo's USB data is dead
+Android reports the cable as "AC powered", USB link DISCONNECTED, on two cables and after a reboot: D+/D- no longer
+talk (USB 3 lanes were already bad, hardware README). OpenDuo boots by fastboot over USB (surface-duo-windows
+boot-debian.sh on branch worktree-duo2-debian), so no OpenDuo and no kernel testing until the port is repaired.
+Wi-Fi adb still works in Android (192.168.86.166, already paired with downstairsHP). Phone is not rooted.
+
 ## Plan
 1. Phone on the 2026-12-15 preview. During a live call, try the CVS passive session by name (a test module or a debugfs
    hook in q6voice): does it exist once the modem has started the call? (OpenDuo may have tried only before a call.)
