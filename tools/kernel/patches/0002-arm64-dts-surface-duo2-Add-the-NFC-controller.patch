@@ -1,0 +1,44 @@
+From 632204e5b60e3238a047bf1d300dfe63bd82c27d Mon Sep 17 00:00:00 2001
+From: duo2 <duo2@localhost>
+Date: Thu, 17 Dec 2026 13:46:36 -0500
+Subject: [PATCH] arm64: dts: qcom: sm8350-microsoft-surface-duo2: Add the NFC
+ controller
+
+The NXP SN1xx sits on QUP SE15 (i2c15) at 0x28: VEN on GPIO 62, the
+interrupt on GPIO 87, firmware download on GPIO 86 (stock DT, qcom,sn-nci).
+Try the mainline nxp-nci driver on it.
+---
+ .../dts/qcom/sm8350-microsoft-surface-duo2.dts  | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8350-microsoft-surface-duo2.dts b/arch/arm64/boot/dts/qcom/sm8350-microsoft-surface-duo2.dts
+index 8c45d7206..77acadab4 100644
+--- a/arch/arm64/boot/dts/qcom/sm8350-microsoft-surface-duo2.dts
++++ b/arch/arm64/boot/dts/qcom/sm8350-microsoft-surface-duo2.dts
+@@ -1269,6 +1269,23 @@ &gpi_dma2 {
+  * SE18 runs as I2C on this board (the boot chain loads the I2C protocol):
+  * the two PM8008 camera PMICs. The vendor DT wires no PM8008 interrupt.
+  */
++&i2c15 {
++	clock-frequency = <400000>;
++	status = "okay";
++
++	/* NXP SN1xx NFC controller (stock: qcom,sn-nci); NCI over I2C */
++	nfc@28 {
++		compatible = "nxp,nxp-nci-i2c";
++		reg = <0x28>;
++
++		interrupt-parent = <&tlmm>;
++		interrupts = <87 IRQ_TYPE_EDGE_RISING>;
++
++		enable-gpios = <&tlmm 62 GPIO_ACTIVE_HIGH>;
++		firmware-gpios = <&tlmm 86 GPIO_ACTIVE_HIGH>;
++	};
++};
++
+ &i2c18 {
+ 	clock-frequency = <400000>;
+ 	status = "okay";
+-- 
+2.53.0
+
