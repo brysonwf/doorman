@@ -1,6 +1,8 @@
 # Duo 2 kernel fixes found along the way (not call audio)
 
 Apply on top of OpenDuo's kernel (`~/duo2k/linux`, branch `voice`); each is meant to go upstream to OpenDuo.
+Bryson 2026-12-17: "if we want to submit any fixes to openduo we can" (github.com/Andy1210/OpenDuo; patches go in
+kernel/patches/ + SERIES.md there). Still show Bryson the PR draft before opening it (workspace draft-first rule).
 
 | Patch | What | Tested |
 |---|---|---|
