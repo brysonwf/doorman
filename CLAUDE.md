@@ -2,7 +2,10 @@
 Call screener / answering machine for a Linux phone (ModemManager over D-Bus). Read README.md.
 - `doorman` (entry) + `doormanlib/`: screener.py = the flow (pick up -> greeting -> 1 rings the owner, `--take` steps aside /
   no key -> beep -> record); one file per line: modem.py (ModemManager), sip.py (baresip ctrl_tcp). Files under 300 lines.
-- Check every change in WSL Ubuntu: `python3 test/test_doorman.py` (python3-gi, python3-dbusmock) and, with Asterisk from
+- `doorman-window` = the chat window (GTK 4): chatview.py (look), history.py (calls.log -> chat items), status.py (doorman
+  writes doorman-call.json for it). config.py = settings shared by both.
+- Check every change in WSL Ubuntu: `python3 test/test_doorman.py` (python3-gi, python3-dbusmock), `test/test_window.py`
+  (gir1.2-gtk-4.0, gir1.2-adw-1, xvfb) and, with Asterisk from
   brysonslife/phone-pbx running, `test/test_sip.py` (see its docstring). All must pass. Stop Asterisk + baresip after.
 - Google Voice has no answering API: it forwards to the cell or SIP line.
 - Public-ready repo: no personal info (no names, numbers, emails) anywhere, sample numbers use 555.

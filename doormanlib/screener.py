@@ -8,6 +8,7 @@ from gi.repository import GLib
 from .util import log, command, stop_procs
 from . import calllog
 from .live import Live
+from . import status
 
 RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
 TAKE = os.path.join(RUN, "doorman-take")
@@ -19,6 +20,7 @@ class Screener:
         self.messages = os.path.expanduser(cfg["messages"])
         os.makedirs(self.messages, exist_ok=True)
         self.live = Live(cfg)
+        status.watch(self.calls)
 
     # ---- helpers ----
     def sound(self, name):

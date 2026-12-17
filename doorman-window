@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Doorman's window: calls as a chat, the caller's words live while they leave a message, and a Pick up button
+(Bryson 2026-12-17: "It should be a GUI button", "should kind of look like this chat"). Reads calls.log and
+doorman-call.json; Pick up does what `doorman --take` does.
+
+Usage: doorman-window [--config FILE] [--screenshot PNG]   (--screenshot: save the window after 2 s and quit; tests)"""
+import argparse, os, sys
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, GLib, Gtk
+from doormanlib import chatview, history
+from doormanlib.config import load_config, DEFAULT_PATH
+from doormanlib.status import STATUS
+
+TAKE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "doorman-take")   # same file as doorman --take
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app, messages):
+        super().__init__(application=app, title="Doorman", default_width=380, default_height=720)
+        self.messages, self.seen = messages, None
+        chatview.load_css()
+        self.chat = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_top=6, margin_bottom=12)
+        clamp = Adw.Clamp(maximum_size=640, child=self.chat)
+        self.scroll = Gtk.ScrolledWindow(child=clamp, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.stage = Gtk.Label(xalign=0.5, wrap=True)
+        self.stage.add_css_class("dim-label")
+        self.button = Gtk.Button(label="Pick up")
+        self.button.add_css_class("pickup")
+        self.button.add_css_class("pill")
+        self.button.connect("clicked", self.pick_up)
+        bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=16, margin_end=16,
+                      margin_top=8, margin_bottom=16)
+        bar.append(self.stage)
+        bar.append(self.button)
+        self.bar = Gtk.Revealer(child=bar, transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
+        view = Adw.ToolbarView(content=self.scroll)
+        view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Doorman", subtitle="Call screening")))
+        view.add_bottom_bar(self.bar)
+        self.toasts = Adw.ToastOverlay(child=view)
+        self.set_content(self.toasts)
+        self.refresh()
+        GLib.timeout_add(500, self.refresh)
+
+    def stamp(self):
+        out = []
+        for p in (STATUS, os.path.join(self.messages, "calls.log")):
+            try:
+                out.append(os.stat(p).st_mtime_ns)
+            except OSError:
+                out.append(0)
+        return tuple(out)
+
+    def refresh(self):
+        stamp = self.stamp()
+        current = history.now()
+        if current:                                   # keep the call timer ticking
+            c = current[-1]
+            self.stage.set_text(f"{history.pretty(c['number'])} · {history.STAGES.get(c['stage'], c['stage'])} · "
+                                f"{chatview.since_text(c['since'])}")
+        if stamp != self.seen:
+            self.seen = stamp
+            chatview.fill(self.chat, history.past(self.messages), current)
+            GLib.idle_add(self.to_bottom)
+        taken = os.path.exists(TAKE)
+        self.bar.set_reveal_child(bool(current))
+        self.button.set_sensitive(bool(current) and not taken)
+        self.button.set_label("Picking up..." if taken else "Pick up")
+        return True
+
+    def to_bottom(self):
+        adj = self.scroll.get_vadjustment()
+        adj.set_value(adj.get_upper())
+        return False
+
+    def pick_up(self, _button):
+        open(TAKE, "w").close()
+        self.toasts.add_toast(Adw.Toast(title="Picking up: talk on the phone now", timeout=3))
+        self.refresh()
+
+
+def save_png(widget, path):
+    paintable = Gtk.WidgetPaintable.new(widget)
+    snap = Gtk.Snapshot()
+    paintable.snapshot(snap, widget.get_width(), widget.get_height())
+    texture = widget.get_native().get_renderer().render_texture(snap.to_node(), None)
+    texture.save_to_png(path)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Doorman's window: calls as a chat, with a Pick up button")
+    ap.add_argument("--config", default=DEFAULT_PATH)
+    ap.add_argument("--screenshot", help="save the window to this PNG after 2 s, then quit (tests)")
+    a = ap.parse_args()
+    messages = os.path.expanduser(load_config(a.config)["messages"])
+    app = Adw.Application(application_id="app.doorman.Window")
+
+    def activate(app):
+        win = Window(app, messages)
+        win.present()
+        if a.screenshot:
+            GLib.timeout_add(2000, lambda: (save_png(win, a.screenshot), app.quit()) and False)
+    app.connect("activate", activate)
+    return app.run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

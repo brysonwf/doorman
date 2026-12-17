@@ -145,8 +145,13 @@ class DoormanTest(dbusmock.DBusTestCase):
         time.sleep(6)      # recording from ~3.5 s; live text every 0.5 s
         with open(f"{self.tmp}/live.log") as fh:
             self.assertIn("hello from the test", fh.read())
+        with open(f"{self.tmp}/doorman-call.json") as fh:          # what doorman-window shows
+            now = json.load(fh)["calls"]
+        self.assertEqual([(c["stage"], c["heard"]) for c in now], [("recording", "hello from the test")])
         time.sleep(4)
         self.assertFalse(os.path.exists(f"{self.tmp}/doorman-live.txt"))   # cleared when the call ends
+        with open(f"{self.tmp}/doorman-call.json") as fh:
+            self.assertEqual(json.load(fh)["calls"], [])
 
     def test_caller_hangs_up_during_greeting(self):
         self.ring(5)

@@ -63,6 +63,7 @@ class Live:
                 os.remove(leftover)
         if not text or c.get("stage") != "recording":
             return
+        c["heard"] = text
         with open(LIVE_TEXT, "w") as f:
             f.write(f"{c['number']}: {text}\n")
         subprocess.Popen(command(self.cfg["live_notify"], number=c["number"], text=text), stdin=subprocess.DEVNULL)

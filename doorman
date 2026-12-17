@@ -6,52 +6,16 @@ Google Voice and others come in by forwarding to one of them. See README.md.
 Usage: doorman [--config FILE] [--session-bus]      run (--session-bus: tests with a fake ModemManager)
        doorman --take                                you took the call: Doorman stops ringing and steps aside
 """
-import argparse, configparser, os, signal, sys
+import argparse, os, signal, sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from gi.repository import Gio, GLib
 from doormanlib.screener import Screener, TAKE
 from doormanlib.util import log
-
-SOUNDS = "~/.local/share/doorman"
-DEFAULTS = {
-    "lines": "modem",               # modem, sip (comma list)
-    "answer_seconds": "1", "wait_seconds": "6", "ring_seconds": "25", "max_message_seconds": "120",
-    "greeting": SOUNDS + "/greeting.wav", "ringing": SOUNDS + "/ringing.wav",
-    "sorry": SOUNDS + "/sorry.wav", "beep": SOUNDS + "/beep.wav",
-    "messages": "~/Voicemail",
-    "transcribe": "",            # local speech-to-text for messages, e.g. whisper.cpp (writes {base}.txt)
-    "keep_audio": "no",          # once a message has its text, delete the recording (kept if no text)
-    "live_transcript": "yes", "live_seconds": "3",   # show the message as text while it is left
-    "live_notify": "notify-send -h string:x-canonical-private-synchronous:doorman-live Doorman '{number}: {text}'",
-    "play": "pw-play {file}",                                  # modem: sound to the caller
-    "record": "pw-record --channels 1 {file}",                 # modem: the caller's voice to a file
-    "ring": "pw-play /usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga",   # alert you, the owner
-    "notify": "notify-send Doorman '{text}'",
-    "sip_control": "127.0.0.1:4444",                           # baresip ctrl_tcp
-    "sip_silence": SOUNDS + "/silence.wav",                    # made on first run
-    "sip_talk_source": "pulse,", "sip_talk_player": "pulse,",  # baresip devices once you take a SIP call
-}
-
-
-SYSTEM_CONF = "/etc/doorman/doorman.conf"       # a phone's package sets its defaults here (e.g. call audio)
-SYSTEM_SOUNDS = "/usr/share/doorman/sounds"    # prompts shipped with the package
-
-
-def load_config(path):
-    cp = configparser.ConfigParser(interpolation=None)
-    cp["doorman"] = DEFAULTS
-    cp.read([SYSTEM_CONF] + ([path] if path else []))   # later files win; missing files are skipped
-    cfg = cp["doorman"]
-    for name in ("greeting", "ringing", "sorry", "beep"):   # your own recording first, else the packaged one
-        shipped = os.path.join(SYSTEM_SOUNDS, name + ".wav")
-        if not os.path.exists(os.path.expanduser(cfg[name])) and os.path.exists(shipped):
-            cfg[name] = shipped
-    return cfg
-
+from doormanlib.config import load_config, DEFAULT_PATH
 
 def main():
     ap = argparse.ArgumentParser(description="Call screener / answering machine for Linux phones")
-    ap.add_argument("--config", default=os.path.expanduser("~/.config/doorman/doorman.conf"))
+    ap.add_argument("--config", default=DEFAULT_PATH)
     ap.add_argument("--session-bus", action="store_true", help="modem line on the session bus (tests)")
     ap.add_argument("--take", action="store_true", help="you took the call: stop ringing, step aside")
     a = ap.parse_args()
