@@ -8,3 +8,6 @@ Apply on top of OpenDuo's kernel (`~/duo2k/linux`, branch `voice`); each is mean
 
 Seen but left alone (2026-12-17, `dmesg` on 7.3.4-duo2): 4 WARNINGs from `dsi_phy_driver_probe` re-parenting display clocks
 the boot loader left running (clk.c clk_core_disable/unprepare). Both screens work; harmless, needs a clk-core look.
+
+USB (2026-12-17): host mode already works in OpenDuo (USB stick at 480 Mb/s); external display needs the USB 3
+lanes, broken on this unit. Nothing to patch.
