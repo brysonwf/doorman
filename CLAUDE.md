@@ -6,4 +6,6 @@ Call screener / answering machine for a Linux phone (ModemManager over D-Bus). R
   brysonslife/phone-pbx running, `test/test_sip.py` (see its docstring). All must pass. Stop Asterisk + baresip after.
 - Google Voice has no answering API: it forwards to the cell or SIP line.
 - Public-ready repo: no personal info (no names, numbers, emails) anywhere, sample numbers use 555.
+  Bryson 2026-12-16: "I'm okay with open sourcing the doorman as soon as she gets some functionality" (make it public once
+  it screens a real call on the Duo; ask before flipping, and check for personal info first).
 - Target hardware: Surface Duo 2 on postmarketOS (see the surface-duo-windows repo for its Linux state).
