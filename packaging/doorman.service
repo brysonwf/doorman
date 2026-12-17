@@ -1,0 +1,11 @@
+[Unit]
+Description=Doorman call screener (picks up, press 1 rings the phone, else voicemail)
+After=pipewire.service
+
+[Service]
+ExecStart=/usr/bin/doorman
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

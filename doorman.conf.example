@@ -11,6 +11,11 @@ ringing = ~/.local/share/doorman/ringing.wav
 sorry = ~/.local/share/doorman/sorry.wav
 beep = ~/.local/share/doorman/beep.wav
 messages = ~/Voicemail
+# calls.log in the messages folder: one line per call (time, line, number, what happened, the message's text)
+# messages as text, on the phone: a local speech-to-text command that writes {base}.txt, e.g. whisper.cpp
+# (16 kHz WAV in; base.en model ~140 MB). With keep_audio = no the recording is deleted once it has text.
+# transcribe = whisper-cli -m ~/.local/share/doorman/ggml-base.en.bin -f {file} -otxt -of {base} -np
+# keep_audio = no
 # alert you, the owner / desktop notification
 ring = pw-play /usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga
 notify = notify-send Doorman '{text}'

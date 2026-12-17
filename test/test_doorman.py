@@ -32,6 +32,8 @@ class DoormanTest(dbusmock.DBusTestCase):
             f.write("[doorman]\nanswer_seconds = 0.5\nwait_seconds = 1\nring_seconds = 2\nmax_message_seconds = 2\n"
                     f"lines = modem\nmessages = {self.tmp}/msgs\nplay = sleep 1\nring = sleep 30\nnotify = true\n"
                     "record = sh -c 'echo audio > \"$0\"; exec sleep 30' {file}\n")
+            if "transcribed" in self._testMethodName:   # a stand-in for whisper.cpp: writes {base}.txt
+                f.write("transcribe = sh -c 'echo hello from the test > \"$0\".txt' {base}\n")
         self.doorman = subprocess.Popen([sys.executable, DOORMAN, "--session-bus", "--config", conf], env=self.env,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         time.sleep(1.5)
@@ -55,6 +57,13 @@ class DoormanTest(dbusmock.DBusTestCase):
     def caller(self, signal, sig, args):
         self.call.EmitSignal(CALL, signal, sig, args)
 
+    def call_log(self):
+        try:
+            with open(f"{self.tmp}/msgs/calls.log") as fh:
+                return [line.rstrip("\n").split("\t") for line in fh]
+        except FileNotFoundError:
+            return []
+
     def messages(self):
         out = []
         for f in sorted(os.listdir(f"{self.tmp}/msgs")):
@@ -69,7 +78,19 @@ class DoormanTest(dbusmock.DBusTestCase):
         self.assertEqual(self.called(), ["Accept", "Hangup"])
         [m] = self.messages()
         self.assertEqual(m["number"], "+15555550123")
-        self.assertTrue(os.path.exists(f"{self.tmp}/msgs/{m['file']}"))
+        self.assertTrue(os.path.exists(f"{self.tmp}/msgs/{m['file']}"))   # no transcriber: the audio stays
+        [entry] = self.call_log()
+        self.assertEqual(entry[2:4], ["+15555550123", "left a message (2 s)"])
+
+    def test_message_is_transcribed(self):
+        self.ring(9)
+        time.sleep(8)
+        [m] = self.messages()
+        self.assertEqual(m["text"], "hello from the test")
+        self.assertIsNone(m["file"])                                      # keep_audio = no: text only
+        self.assertEqual([f for f in os.listdir(f"{self.tmp}/msgs") if f.endswith(".wav")], [])
+        [entry] = self.call_log()
+        self.assertEqual(entry[4], "hello from the test")
 
     def test_press_1_and_owner_takes_it(self):
         self.ring(2)
@@ -104,6 +125,7 @@ class DoormanTest(dbusmock.DBusTestCase):
         time.sleep(3)
         self.assertEqual(self.called(), ["Accept"])   # no hang up: the caller already left
         self.assertEqual(self.messages(), [])
+        self.assertEqual([e[3] for e in self.call_log()], ["hung up during the greeting"])
 
     def test_answered_on_the_phone_first_is_left_alone(self):
         self.ring(6)

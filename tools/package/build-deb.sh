@@ -1,0 +1,54 @@
+#!/bin/sh
+# Builds Debian packages (OpenDuo / Debian 13, Mobian, any Debian phone) into dist/:
+#   doorman_<ver>_all.deb               Doorman + the "Call screening" switch + user service (+ prompts if sounds/ exists)
+#   doorman-surface-duo2_<ver>_all.deb  Surface Duo 2 call-audio defaults (/etc/doorman/doorman.conf + helper)
+# Usage (Linux/WSL with dpkg-deb): sh tools/package/build-deb.sh [version]
+# Prompts: make sounds/ first with tools/make-sounds.mjs (not in git), or the package ships none.
+set -eu
+here=$(cd "$(dirname "$0")/../.." && pwd); V=${1:-0.1.0}; out=$here/dist; mkdir -p "$out"
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+
+p=$tmp/doorman
+install -d "$p/DEBIAN" "$p/usr/lib/doorman" "$p/usr/bin" "$p/usr/lib/systemd/user" "$p/usr/share/applications" "$p/usr/share/doorman/sounds"
+cp -r "$here/doorman" "$here/doormanlib" "$p/usr/lib/doorman/"; rm -rf "$p/usr/lib/doorman/doormanlib/__pycache__"
+ln -s ../lib/doorman/doorman "$p/usr/bin/doorman"
+install -m 755 "$here/packaging/doorman-switch" "$p/usr/bin/doorman-switch"
+install -m 644 "$here/packaging/doorman.service" "$p/usr/lib/systemd/user/doorman.service"
+install -m 644 "$here/packaging/call-screening.desktop" "$p/usr/share/applications/call-screening.desktop"
+[ -d "$here/sounds" ] && install -m 644 "$here"/sounds/*.wav "$p/usr/share/doorman/sounds/" || true
+cat > "$p/DEBIAN/control" <<CTL
+Package: doorman
+Version: $V
+Architecture: all
+Maintainer: Doorman <doorman@localhost>
+Depends: python3, python3-gi, gir1.2-glib-2.0, modemmanager, libnotify-bin
+Recommends: pipewire-bin | pulseaudio-utils, alsa-utils
+Suggests: baresip
+Section: comm
+Priority: optional
+Description: call screener / answering machine for Linux phones
+ Picks up first and plays a greeting; the caller presses 1 to ring you, or leaves
+ a message. Cell calls through ModemManager, SIP calls through baresip. Turn it on
+ or off with the "Call screening" app (doorman-switch).
+CTL
+dpkg-deb --root-owner-group --build "$p" "$out/doorman_${V}_all.deb" >/dev/null
+
+d=$tmp/duo2
+install -d "$d/DEBIAN" "$d/etc/doorman" "$d/usr/lib/doorman"
+install -m 644 "$here/packaging/surface-duo2.conf" "$d/etc/doorman/doorman.conf"
+install -m 755 "$here/tools/duo2-incall.sh" "$d/usr/lib/doorman/duo2-incall.sh"
+printf '/etc/doorman/doorman.conf\n' > "$d/DEBIAN/conffiles"
+cat > "$d/DEBIAN/control" <<CTL
+Package: doorman-surface-duo2
+Version: $V
+Architecture: all
+Maintainer: Doorman <doorman@localhost>
+Depends: doorman (= $V), alsa-utils
+Section: comm
+Priority: optional
+Description: Doorman call audio for the Surface Duo 2 (OpenDuo)
+ Sends Doorman's greeting into cell calls and records the caller through the DSP's
+ in-call music / in-call record (needs the OpenDuo kernel with those patches).
+CTL
+dpkg-deb --root-owner-group --build "$d" "$out/doorman-surface-duo2_${V}_all.deb" >/dev/null
+ls -la "$out"

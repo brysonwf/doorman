@@ -1,3 +1,4 @@
 node_modules/
 sounds/
 __pycache__/
+dist/

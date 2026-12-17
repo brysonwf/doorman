@@ -19,6 +19,8 @@ DEFAULTS = {
     "greeting": SOUNDS + "/greeting.wav", "ringing": SOUNDS + "/ringing.wav",
     "sorry": SOUNDS + "/sorry.wav", "beep": SOUNDS + "/beep.wav",
     "messages": "~/Voicemail",
+    "transcribe": "",            # local speech-to-text for messages, e.g. whisper.cpp (writes {base}.txt)
+    "keep_audio": "no",          # once a message has its text, delete the recording (kept if no text)
     "play": "pw-play {file}",                                  # modem: sound to the caller
     "record": "pw-record --channels 1 {file}",                 # modem: the caller's voice to a file
     "ring": "pw-play /usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga",   # alert you, the owner
@@ -29,12 +31,20 @@ DEFAULTS = {
 }
 
 
+SYSTEM_CONF = "/etc/doorman/doorman.conf"       # a phone's package sets its defaults here (e.g. call audio)
+SYSTEM_SOUNDS = "/usr/share/doorman/sounds"    # prompts shipped with the package
+
+
 def load_config(path):
     cp = configparser.ConfigParser(interpolation=None)
     cp["doorman"] = DEFAULTS
-    if path and os.path.exists(path):
-        cp.read(path)
-    return cp["doorman"]
+    cp.read([SYSTEM_CONF] + ([path] if path else []))   # later files win; missing files are skipped
+    cfg = cp["doorman"]
+    for name in ("greeting", "ringing", "sorry", "beep"):   # your own recording first, else the packaged one
+        shipped = os.path.join(SYSTEM_SOUNDS, name + ".wav")
+        if not os.path.exists(os.path.expanduser(cfg[name])) and os.path.exists(shipped):
+            cfg[name] = shipped
+    return cfg
 
 
 def main():

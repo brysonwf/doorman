@@ -1,4 +1,4 @@
-"""The call flow, the same for every kind of line.
+r"""The call flow, the same for every kind of line.
 ringing -> pick up -> greeting -> caller presses 1 -> ring the owner -> taken (line.take) or sorry -> message
                                  \-> no key for wait_seconds -> beep -> record a message -> hang up
 The caller hanging up ends it at any point; only recorded messages are saved."""
@@ -6,6 +6,7 @@ import json, os, re, subprocess, time
 from datetime import datetime
 from gi.repository import GLib
 from .util import log, command, stop_procs
+from . import calllog
 
 RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
 TAKE = os.path.join(RUN, "doorman-take")
@@ -60,6 +61,7 @@ class Screener:
         if not c or c["stage"] != "greeting" or digit != "1":
             return
         log(f"{c['number']} pressed 1: ringing the phone")
+        c["pressed"] = True
         c["line"].stop(cid)
         c["stage"] = "ringing-owner"
         try:
@@ -82,6 +84,7 @@ class Screener:
         c = self.calls[cid]
         if not c["line"].ringing(cid) or not c["line"].accept(cid):
             log(f"{c['number']}: answered elsewhere or gone, leaving it")
+            calllog.write(self.messages, c, "not answered (picked up on the phone, or the caller was gone)")
             self.calls.pop(cid, None)
             return
         c.update(stage="greeting", answered=time.time())
@@ -93,6 +96,7 @@ class Screener:
         if os.path.exists(TAKE):
             os.remove(TAKE)
             log(f"you took the call from {c['number']}; stepping aside")
+            calllog.write(self.messages, c, "you took the call")
             stop_procs(c["procs"])
             c["line"].stop(cid)
             c["line"].take(cid)
@@ -137,7 +141,21 @@ class Screener:
         if f and os.path.exists(f) and os.path.getsize(f) > 0:
             meta = {"number": c["number"], "line": c["line"].name, "when": datetime.now().isoformat(timespec="seconds"),
                     "seconds": round(time.time() - c["recorded"]), "file": os.path.basename(f)}
-            with open(f[:-4] + ".json", "w") as out:
-                json.dump(meta, out, indent=1)
             log(f"saved message from {c['number']}: {f}")
-            self.notify(f"New message from {c['number']}")
+            calllog.transcribe(self.cfg, f, lambda text: self.message_done(c, f, meta, text))
+        else:
+            calllog.write(self.messages, c, {"greeting": "hung up during the greeting",
+                                             "ringing-owner": "hung up while ringing you"}.get(c["stage"],
+                                                                                              "hung up, no message"))
+
+    def message_done(self, c, f, meta, text):
+        """After the (optional) transcription: save the message's details, log the call, tell the owner."""
+        if text:
+            meta["text"] = text
+            if not self.cfg.getboolean("keep_audio", fallback=False):
+                os.remove(f)
+                meta["file"] = None
+        with open(f[:-4] + ".json", "w") as out:
+            json.dump(meta, out, indent=1)
+        calllog.write(self.messages, c, f"left a message ({meta['seconds']} s)", text or os.path.basename(f))
+        self.notify(f"Message from {c['number']}: {text}" if text else f"New message from {c['number']}")
