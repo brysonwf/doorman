@@ -65,6 +65,7 @@ only); a live transcript while the caller talks; pick up at any point (Take / `d
 libadwaita): calls as a chat, the caller's words live while they leave a message, and a big Pick up button. It reads
 `calls.log` and `$XDG_RUNTIME_DIR/doorman-call.json` (written by doorman). Try it with sample calls:
 `tools/window-demo.sh out.png live`. Tests: `python3 test/test_window.py`.
+**On the Duo (2026-12-17):** installed from the packages (doorman + doorman-surface-duo2), service running, window opens.
 
 **Duo 2 on OpenDuo (checked 2026-12-16 against OpenDuo's 2026-12-15 preview):** calls work both ways over VoLTE (or
 2G) through OpenDuo's own ModemManager build, with wake on calls, so ringing, `Accept` and `Hangup` fit. But call
