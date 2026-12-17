@@ -6,16 +6,17 @@ here=$(cd "$(dirname "$0")/.." && pwd); out=$(realpath -m "$1"); mode=${2:-live}
 d=$(mktemp -d); export XDG_RUNTIME_DIR=$d
 mkdir -p "$d/msgs"
 today=$(date +%F); yest=$(date -d yesterday +%F)
+msg1="Hi, this is the dentist's office confirming your appointment Thursday at 10. Call us back if you need to move it."
+heard="Hey, it's the marina, your slip paperwork is ready, you can come by any time after two"
 printf '%s\n' \
- "$yest 09:12:44	modem	+15555550142	left a message (14 s)	Hi, this is the dentist's office confirming your appointment Thursday at 10. Call us back if you need to move it." \
+ "$yest 09:12:44	modem	+15555550142	left a message (14 s)	$msg1" \
  "$yest 13:40:02	modem	+15555550199	hung up during the greeting	" \
  "$today 08:05:31	sip	+15555550123	you picked up during the message (pressed 1)	" \
  "$today 10:21:09	modem	+15555550177	left a message (9 s)	msg-20261217-102109.wav" \
  "$today 11:02:50	modem	+15555550160	not answered (picked up on the phone, or the caller was gone)	" | tr -d '\r' > "$d/msgs/calls.log"
 if [ "$mode" = live ]; then
   now=$(date +%s)
-  printf '{"calls":[{"number":"+15555550188","line":"modem","stage":"recording","since":%s,"heard":"Hey, it's the marina, your slip paperwork is ready, you can come by any time after two"}]}' \
-    "$((now - 12))" > "$d/doorman-call.json"
+  printf '{"calls":[{"number":"+15555550188","line":"modem","stage":"recording","since":%s,"heard":"%s"}]}' "$((now - 12))" "$heard" > "$d/doorman-call.json"
 fi
 printf '[doorman]\nmessages = %s/msgs\n' "$d" > "$d/doorman.conf"
 run="python3 $here/doorman-window --config $d/doorman.conf --screenshot $out"
