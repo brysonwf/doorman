@@ -72,6 +72,10 @@ Build tree: tools/kernel/setup-build.sh (WSL, ~/duo2k): v7.3.4 + OpenDuo's 149 p
 - Step 2b DONE (tools/kernel/voice-step2b.py): DAIs VOICE_PLAYBACK_TX / VOICE_RECORD_RX / VOICE_RECORD_TX (reuse the
   USB dai ops for rate/channels; prepare sends the pseudo config), DAPM routes, routing: "Incall_Music Audio Mixer
   MultiMedia<N>" and "MultiMedia<N> Mixer VOC_REC_DL|VOC_REC_UL". Cleanup before upstream: own pseudo dai ops.
+- Step 2c DONE + TESTED on the Duo 12-16 (voice-step2c.py): qcom common.c makes a dai-link with a platform but no
+  codec a DPCM back end (dummy codec); the Duo DT gets dai-links "Incall Music" / "Incall Record DL" / "Incall Record UL".
+  Without it, opening MultiMedia3 -> Incall_Music failed with EINVAL. Now, with no call: aplay to hw:0,2 via
+  Incall_Music plays, arecord from hw:0,2 via VOC_REC_DL records (silence), card still has its 5 PCMs, no errors.
 - Step 3 DONE (voice-step3.py): "<Path> Incall Music Switch" (0/1) and "<Path> Incall Record" (0 off, 1 caller,
   2 our mic, 3 both); set before or during a call, applied when the CVS session opens.
 - Step 4 DONE (no kernel): tools/duo2-incall.sh = amixer + aplay/arecord on MultiMedia3 (hw:<card>,2, unused by
