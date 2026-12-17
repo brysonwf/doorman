@@ -54,6 +54,21 @@ Build tree: tools/kernel/setup-build.sh (WSL, ~/duo2k): v7.3.4 + OpenDuo's 149 p
 - UCM (OpenDuo rootfs ucm2 SurfaceDuo2-VoiceCall.conf): devices "Call playback" + "Call record" so PipeWire
   exposes them; Doorman's play/record target those.
 
+## Step status (2026-12-16)
+- Step 1 DONE + on the phone: branch `voice` in ~/duo2k/linux (tools/kernel/voice-step1.py): q6cvs_session_create /
+  q6cvs_playback / q6cvs_record, tried right after q6mvm_start; dmesg "voice: passive CVS session open|no passive CVS".
+  Waiting for a call (Duo needs a working SIM; the tray still held the Italian card on 12-16).
+- Step 2 (AFE pseudo-ports), details from LineageOS sm8350 techpack q6afe.c / apr_audio-v2.h:
+  ids VOICE_RECORD_RX 0x8003 (caller), VOICE_RECORD_TX 0x8004 (our mic), VOICE_PLAYBACK_TX 0x8005 (into the call);
+  config AFE_PARAM_ID_PSEUDO_PORT_CONFIG 0x00010219 = {u32 version=1 (AFE_API_VERSION_PSEUDO_PORT_CONFIG), u16 bit_width
+  16, u16 num_channels, u16 data_format 0 (linear PCM), u16 timing_mode 1 (TIMER), u32 sample_rate}; started through the
+  normal port-start path (downstream q6afe.c ~6215: case VOICE_*: cfg_type = PSEUDO_PORT_CONFIG). Mainline places to
+  touch: q6afe.c (defines, struct + union member, port_maps[], cfg_type switch, q6afe_pseudo_port_prepare), q6afe.h
+  (prototype, AFE_PORT_MAX), dt-bindings qcom,q6dsp-lpass-ports.h (new ids after LPI_MI2S_TX_1 = 140), q6dsp-lpass-ports.c
+  (DAI drivers: VOICE_PLAYBACK_TX playback, VOICE_RECORD_RX/TX capture), q6afe-dai.c (hw_params/prepare + widgets),
+  q6routing.c (MultiMedia9 <-> these BEs; mixer names like stock: "Incall_Music Audio Mixer MultiMedia9",
+  "MultiMedia9 Mixer VOC_REC_UL/DL"), q6voice-dai.c (BE start sends q6cvs_playback / q6cvs_record).
+
 ## Plan
 1. Phone on the 2026-12-15 preview. During a live call, try the CVS passive session by name (a test module or a debugfs
    hook in q6voice): does it exist once the modem has started the call? (OpenDuo may have tried only before a call.)
