@@ -1,0 +1,85 @@
+From 10ec26908aa44b2bd06134778ffc3fb79d0edf72 Mon Sep 17 00:00:00 2001
+From: duo2 <duo2@localhost>
+Date: Thu, 17 Dec 2026 14:44:03 -0500
+Subject: [PATCH 2/4] NFC: nxp-nci: trace option; complete the 2F 00 (standby)
+ response
+
+---
+ drivers/nfc/nxp-nci/core.c    | 13 +++++++++++--
+ drivers/nfc/nxp-nci/i2c.c     |  3 +++
+ drivers/nfc/nxp-nci/nxp-nci.h |  2 ++
+ 3 files changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/nfc/nxp-nci/core.c b/drivers/nfc/nxp-nci/core.c
+index ebc196d5c..6987c3b1e 100644
+--- a/drivers/nfc/nxp-nci/core.c
++++ b/drivers/nfc/nxp-nci/core.c
+@@ -70,6 +70,11 @@ static int nxp_nci_close(struct nci_dev *ndev)
+ 	return r;
+ }
+ 
++bool nxp_nci_trace;
++EXPORT_SYMBOL_GPL(nxp_nci_trace);
++module_param_named(trace, nxp_nci_trace, bool, 0644);
++MODULE_PARM_DESC(trace, "log every NCI frame (debugging)");
++
+ static int nxp_nci_send(struct nci_dev *ndev, struct sk_buff *skb)
+ {
+ 	struct nxp_nci_info *info = nci_get_drvdata(ndev);
+@@ -85,6 +90,9 @@ static int nxp_nci_send(struct nci_dev *ndev, struct sk_buff *skb)
+ 		return -EINVAL;
+ 	}
+ 
++	if (nxp_nci_trace)
++		print_hex_dump(KERN_INFO, "nci tx: ", DUMP_PREFIX_NONE, 32, 1,
++			       skb->data, skb->len, false);
+ 	r = info->phy_ops->write(info->phy_id, skb);
+ 	if (r < 0) {
+ 		kfree_skb(skb);
+@@ -125,8 +133,8 @@ static const struct nci_driver_ops nxp_nci_core_ops[] = {
+ };
+ 
+ /*
+- * Responses to the proprietary commands a vendor config sends (2F 02: enable the
+- * proprietary extensions, 2F 21: ...): complete the request, or nci_core_cmd()
++ * Responses to the proprietary commands a vendor config sends (2F 00: standby,
++ * 2F 02: enable the proprietary extensions, 2F 21: ...): complete the request, or nci_core_cmd()
+  * waits for its timeout.
+  */
+ static int nxp_nci_prop_rsp(struct nci_dev *ndev, struct sk_buff *skb)
+@@ -136,6 +144,7 @@ static int nxp_nci_prop_rsp(struct nci_dev *ndev, struct sk_buff *skb)
+ }
+ 
+ static const struct nci_driver_ops nxp_nci_prop_ops[] = {
++	{ .opcode = nci_opcode_pack(NCI_GID_PROPRIETARY, 0x00), .rsp = nxp_nci_prop_rsp },
+ 	{ .opcode = nci_opcode_pack(NCI_GID_PROPRIETARY, 0x02), .rsp = nxp_nci_prop_rsp },
+ 	{ .opcode = nci_opcode_pack(NCI_GID_PROPRIETARY, 0x21), .rsp = nxp_nci_prop_rsp },
+ };
+diff --git a/drivers/nfc/nxp-nci/i2c.c b/drivers/nfc/nxp-nci/i2c.c
+index 92ce096e9..bf795d856 100644
+--- a/drivers/nfc/nxp-nci/i2c.c
++++ b/drivers/nfc/nxp-nci/i2c.c
+@@ -246,6 +246,9 @@ static irqreturn_t nxp_nci_i2c_irq_thread_fn(int irq, void *phy_id)
+ 
+ 	switch (info->mode) {
+ 	case NXP_NCI_MODE_NCI:
++		if (nxp_nci_trace)
++			print_hex_dump(KERN_INFO, "nci rx: ", DUMP_PREFIX_NONE, 32, 1,
++				       skb->data, skb->len, false);
+ 		nci_recv_frame(phy->ndev, skb);
+ 		break;
+ 	case NXP_NCI_MODE_FW:
+diff --git a/drivers/nfc/nxp-nci/nxp-nci.h b/drivers/nfc/nxp-nci/nxp-nci.h
+index ae3fb2735..69768b73e 100644
+--- a/drivers/nfc/nxp-nci/nxp-nci.h
++++ b/drivers/nfc/nxp-nci/nxp-nci.h
+@@ -75,4 +75,6 @@ int nxp_nci_probe(void *phy_id, struct device *pdev,
+ 		  struct nci_dev **ndev);
+ void nxp_nci_remove(struct nci_dev *ndev);
+ 
++extern bool nxp_nci_trace;
++
+ #endif /* __LOCAL_NXP_NCI_H_ */
+-- 
+2.53.0
+

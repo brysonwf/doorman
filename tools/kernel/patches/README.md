@@ -15,3 +15,12 @@ the boot loader left running (clk.c clk_core_disable/unprepare). Both screens wo
 
 USB (2026-12-17): host mode already works in OpenDuo (USB stick at 480 Mb/s); external display needs the USB 3
 lanes, broken on this unit. Nothing to patch.
+
+## Work in progress (wip/, 2026-12-17)
+- NFC: nxp-nci sends an optional vendor config (nxp-nci/config.bin, built from Android's own NCI log by
+  brysonslife/duo2-drivers/nfc-log2bin.py) + completes the 2F xx responses; trace module option. All commands accepted; no
+  card seen yet in Linux (Android reads the same card on the same phone).
+- DisplayPort: mdss_dp on (4 lanes, up to HBR3), orientation GPIO 81, and a DP bring-up DTB (bringup-j + the PHY <->
+  connector link it deletes + mode-switch). Display still works; DP-1 exists; orientation detected. BLOCKER: the ADSP
+  reports the dock with 0 alt modes and sends no DP altmode notification to pmic_glink_altmode (stock uses Qualcomm's
+  altmode-glink on SM8350). Next: read the stock altmode-glink protocol. Stock Android does 4K30 via the TB4 dock.
