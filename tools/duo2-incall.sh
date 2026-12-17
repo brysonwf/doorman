@@ -19,7 +19,7 @@ off() { music 0 2>/dev/null; record_on 0 0 2>/dev/null; }
 case "${1:-}" in
   play)
     [ -f "${2:-}" ] || { echo "usage: $0 play <file.wav>" >&2; exit 2; }
-    music 1 && aplay -q -D "plughw:$CARD,2" -r 16000 -c 1 -f S16_LE "$2"; rc=$?; music 0; exit $rc ;;
+    music 1 && aplay -q -D "plughw:$CARD,2" "$2"; rc=$?; music 0; exit $rc ;;   # aplay takes the format from the WAV header
   record)
     [ -n "${2:-}" ] || { echo "usage: $0 record <file.wav>" >&2; exit 2; }
     record_on 1 1 || exit 1
