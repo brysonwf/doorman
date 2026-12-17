@@ -8,6 +8,7 @@ Usage: doorman [--config FILE] [--session-bus]      run (--session-bus: tests wi
 """
 import argparse, os, signal, sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import gi
 from gi.repository import Gio, GLib
 from doormanlib.screener import Screener, TAKE
 from doormanlib.util import log
@@ -37,9 +38,10 @@ def main():
     log(f"doorman waiting for calls on: {', '.join(lines)}")
     loop = GLib.MainLoop()
     try:
+        gi.require_version("GLibUnix", "2.0")
         from gi.repository import GLibUnix
         on_signal = GLibUnix.signal_add
-    except (ImportError, AttributeError):   # older PyGObject (Debian 13: GLibUnix has no signal_add)
+    except (ImportError, AttributeError, ValueError):   # older PyGObject (Debian 13: GLibUnix has no signal_add)
         on_signal = GLib.unix_signal_add
     on_signal(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
     on_signal(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
