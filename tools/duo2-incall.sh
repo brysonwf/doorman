@@ -1,0 +1,29 @@
+#!/bin/sh
+# In-call audio on the Surface Duo 2 (OpenDuo + Doorman's voice kernel, docs/kernel-incall.md): plays a sound INTO
+# a cell call, or records the caller, through the DSP's in-call music / in-call record and the spare MultiMedia3
+# front end (hw:<card>,2). ALSA only, no PipeWire. Doorman's `play` / `record` commands call this.
+#   duo2-incall.sh play <file.wav>      the caller hears it (blocks until done)
+#   duo2-incall.sh record <file.wav>    records the caller until killed (SIGINT/SIGTERM)
+#   duo2-incall.sh off                  routes off (also done on exit)
+# Path: VoiceMMode1 (first SIM). Never the legacy CS-Voice session (opening it reset the phone, OpenDuo notes).
+set -u
+CARD=${DUO2_CARD:-$(aplay -l 2>/dev/null | sed -n 's/^card \([0-9]*\):.*SurfaceDuo2.*/\1/p' | head -1)}
+CARD=${CARD:-0}
+PATHN=${DUO2_VOICE_PATH:-VoiceMMode1}
+set_ctl() { amixer -q -c "$CARD" cset "name=$1" "$2"; }
+
+music() { set_ctl "Incall_Music Audio Mixer MultiMedia3" "$1"; set_ctl "$PATHN Incall Music Switch" "$1"; }
+record_on() { set_ctl "MultiMedia3 Mixer VOC_REC_DL" "$1"; set_ctl "$PATHN Incall Record" "$2"; }
+off() { music 0 2>/dev/null; record_on 0 0 2>/dev/null; }
+
+case "${1:-}" in
+  play)
+    [ -f "${2:-}" ] || { echo "usage: $0 play <file.wav>" >&2; exit 2; }
+    music 1 && aplay -q -D "plughw:$CARD,2" -r 16000 -c 1 -f S16_LE "$2"; rc=$?; music 0; exit $rc ;;
+  record)
+    [ -n "${2:-}" ] || { echo "usage: $0 record <file.wav>" >&2; exit 2; }
+    trap 'record_on 0 0' EXIT INT TERM
+    record_on 1 1 && exec_rec=1 && arecord -q -D "plughw:$CARD,2" -r 16000 -c 1 -f S16_LE "$2" ;;
+  off) off ;;
+  *) echo "usage: $0 play <file.wav> | record <file.wav> | off" >&2; exit 2 ;;
+esac

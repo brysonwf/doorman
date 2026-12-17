@@ -69,6 +69,20 @@ Build tree: tools/kernel/setup-build.sh (WSL, ~/duo2k): v7.3.4 + OpenDuo's 149 p
   q6routing.c (MultiMedia9 <-> these BEs; mixer names like stock: "Incall_Music Audio Mixer MultiMedia9",
   "MultiMedia9 Mixer VOC_REC_UL/DL"), q6voice-dai.c (BE start sends q6cvs_playback / q6cvs_record).
 
+- Step 2b DONE (tools/kernel/voice-step2b.py): DAIs VOICE_PLAYBACK_TX / VOICE_RECORD_RX / VOICE_RECORD_TX (reuse the
+  USB dai ops for rate/channels; prepare sends the pseudo config), DAPM routes, routing: "Incall_Music Audio Mixer
+  MultiMedia<N>" and "MultiMedia<N> Mixer VOC_REC_DL|VOC_REC_UL". Cleanup before upstream: own pseudo dai ops.
+- Step 3 DONE (voice-step3.py): "<Path> Incall Music Switch" (0/1) and "<Path> Incall Record" (0 off, 1 caller,
+  2 our mic, 3 both); set before or during a call, applied when the CVS session opens.
+- Step 4 DONE (no kernel): tools/duo2-incall.sh = amixer + aplay/arecord on MultiMedia3 (hw:<card>,2, unused by
+  OpenDuo's UCM), VoiceMMode1. doorman.conf.example shows the Duo play/record lines.
+- WARNING from OpenDuo's VoiceCall.conf: opening the legacy CS-Voice ("default modem voice") session during a call
+  reset the phone. Our code only opens the session of the path in use (VoiceMMode1 = "11C05000"); never set the
+  CS-Voice Incall controls.
+- Test (needs a working line): duo2-try the voice branch, call the Duo, answer, then on the phone:
+  `sh duo2-incall.sh play greeting.wav` (caller hears it?) and `sh duo2-incall.sh record /tmp/msg.wav` (caller's voice?),
+  dmesg for "voice: passive CVS session open".
+
 ## Plan
 1. Phone on the 2026-12-15 preview. During a live call, try the CVS passive session by name (a test module or a debugfs
    hook in q6voice): does it exist once the modem has started the call? (OpenDuo may have tried only before a call.)
