@@ -71,5 +71,24 @@ both directions" there; whether ModemManager raises `DtmfReceived` for the calle
 To test on the phone: update it (Settings > Updates, 2026-12-15 preview), run `doorman`, call it, press 1; watch the log
 for the key, and listen for the greeting.
 
+## Phones: the native phone option (Bryson 2026-12-16: "make sure that we can launch this as the native phone option on a Fairphone")
+Doorman only needs ModemManager calls + a way to get sound into and out of the call, so the plan is one Doorman for
+every Linux phone, switched on like a built-in feature:
+1. **Packages**: postmarketOS APKBUILD + Debian .deb (install.sh's steps), with the user service `doorman.service`
+   (on the Duo today: ~/.config/systemd/user/doorman.service).
+2. **A switch**: a small "Call screening" on/off toggle (enables/disables the user service) for Phosh / Plasma Mobile
+   settings, so it is a phone option, not a terminal job.
+3. **Call audio per phone**: Qualcomm phones play the call inside the DSP, so Doorman uses in-call music / in-call
+   record. The kernel side is generic qdsp6 (docs/kernel-incall.md: CVS session, pseudo-ports, mixers, codec-less back
+   ends); each phone adds three dai-links to its device tree and one helper like tools/duo2-incall.sh. Send the kernel
+   part to the postmarketOS q6voice series so every phone gets it.
+| Phone | Status (2026-12-16) |
+|---|---|
+| Surface Duo 2 (OpenDuo) | Doorman runs at boot; in-call play/record ports work; waiting for a live call test (needs a working SIM) |
+| Fairphone 5 (postmarketOS) | calling first landed on edge (Oct 2026); call audio still the open problem upstream |
+| Fairphone 6 (postmarketOS) | calls reported working on one carrier with a custom IMS daemon; not mainline yet |
+| any phone, SIP line | works today (baresip): forward the number to a SIP account |
+Sources: FOSDEM 2026 "Mainline kernel for Fairphones" (Luca Weiss), LINMOB weekly 41/2026, Lemmy/catcrafts FP6 posts.
+
 ## License
 GPL-2.0, like Hingeboard.
