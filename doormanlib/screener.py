@@ -7,6 +7,7 @@ from datetime import datetime
 from gi.repository import GLib
 from .util import log, command, stop_procs
 from . import calllog
+from .live import Live
 
 RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
 TAKE = os.path.join(RUN, "doorman-take")
@@ -17,6 +18,7 @@ class Screener:
         self.cfg, self.calls = cfg, {}
         self.messages = os.path.expanduser(cfg["messages"])
         os.makedirs(self.messages, exist_ok=True)
+        self.live = Live(cfg)
 
     # ---- helpers ----
     def sound(self, name):
@@ -89,7 +91,38 @@ class Screener:
             return
         c.update(stage="greeting", answered=time.time())
         log(f"picked up {c['number']}; greeting")
+        self.later_watch(cid)
         self.play(cid, "greeting", lambda i: self.later(i, self.cfg.getfloat("wait_seconds"), self.leave_message))
+
+    def later_watch(self, cid):
+        """Like picking up the old answering machine: Take (doorman --take) works at any point while Doorman
+        has the call, not only after the caller pressed 1 (Bryson 2026-12-17)."""
+        def watch():
+            c = self.calls.get(cid)
+            if not c:
+                return False                     # the call ended
+            if c["stage"] == "ringing-owner":
+                return True                      # check_taken handles Take while your phone rings
+            if os.path.exists(TAKE):
+                self.picked_up(cid)
+                return False
+            return True
+        GLib.timeout_add(500, watch)
+
+    def picked_up(self, cid):
+        c = self.calls.pop(cid)
+        os.remove(TAKE)
+        when = {"recording": "during the message"}.get(c["stage"], "before the message")
+        log(f"you picked up {c['number']} {when}; stepping aside")
+        if c.get("timer"):
+            GLib.source_remove(c["timer"])
+        Live.stop(c)
+        stop_procs(c["procs"])
+        c["line"].stop(cid)
+        c["line"].take(cid)
+        f = c.get("file")
+        kept = f if f and os.path.exists(f) and os.path.getsize(f) > 0 else ""
+        calllog.write(self.messages, c, f"you picked up {when}", os.path.basename(kept))
 
     def check_taken(self, cid):
         c = self.calls[cid]
@@ -125,6 +158,7 @@ class Screener:
         c["recorded"] = time.time()
         log(f"recording message from {c['number']}")
         c["line"].record(cid, c["file"])
+        self.live.start(c, c["file"])
         self.later(cid, self.cfg.getfloat("max_message_seconds"), lambda i: self.finish(i, hang_up=True))
 
     def finish(self, cid, hang_up):
@@ -133,6 +167,7 @@ class Screener:
             return
         if c.get("timer"):
             GLib.source_remove(c["timer"])
+        Live.stop(c)
         stop_procs(c["procs"])
         c["line"].stop(cid)
         if hang_up:

@@ -29,11 +29,13 @@ class DoormanTest(dbusmock.DBusTestCase):
         self.env = dict(os.environ, XDG_RUNTIME_DIR=self.tmp)
         conf = os.path.join(self.tmp, "doorman.conf")
         with open(conf, "w") as f:
-            f.write("[doorman]\nanswer_seconds = 0.5\nwait_seconds = 1\nring_seconds = 2\nmax_message_seconds = 2\n"
+            mms = 5 if "live" in self._testMethodName else 2      # live test: a longer message
+            f.write(f"[doorman]\nanswer_seconds = 0.5\nwait_seconds = 1\nring_seconds = 2\nmax_message_seconds = {mms}\n"
                     f"lines = modem\nmessages = {self.tmp}/msgs\nplay = sleep 1\nring = sleep 30\nnotify = true\n"
                     "record = sh -c 'echo audio > \"$0\"; exec sleep 30' {file}\n")
-            if "transcribed" in self._testMethodName:   # a stand-in for whisper.cpp: writes {base}.txt
-                f.write("transcribe = sh -c 'echo hello from the test > \"$0\".txt' {base}\n")
+            if "transcribed" in self._testMethodName or "live" in self._testMethodName:   # stand-in for whisper.cpp
+                f.write("transcribe = sh -c 'echo hello from the test > \"$0\".txt' {base}\nlive_seconds = 0.5\n"
+                        f"live_notify = sh -c 'echo \"$0\" >> {self.tmp}/live.log' {{text}}\n")
         self.doorman = subprocess.Popen([sys.executable, DOORMAN, "--session-bus", "--config", conf], env=self.env,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         time.sleep(1.5)
@@ -117,6 +119,34 @@ class DoormanTest(dbusmock.DBusTestCase):
         time.sleep(7)
         self.assertEqual(self.called(), ["Accept", "Hangup"])
         self.assertEqual(len(self.messages()), 1)
+
+    def take(self):
+        subprocess.run([sys.executable, DOORMAN, "--take"], env=self.env, check=True)
+
+    def test_owner_picks_up_during_message(self):
+        self.ring(10)
+        time.sleep(4.5)    # pick up 0.5 + greeting 1 + wait 1 + beep 1: recording now
+        self.take()
+        time.sleep(2)
+        self.assertEqual(self.called(), ["Accept"])   # no hang up: the owner has the call
+        [entry] = self.call_log()
+        self.assertEqual(entry[3], "you picked up during the message")
+
+    def test_owner_picks_up_during_greeting(self):
+        self.ring(11)
+        time.sleep(1)
+        self.take()
+        time.sleep(2)
+        self.assertEqual(self.called(), ["Accept"])
+        self.assertEqual([e[3] for e in self.call_log()], ["you picked up before the message"])
+
+    def test_live_transcript_while_recording(self):
+        self.ring(12)
+        time.sleep(6)      # recording from ~3.5 s; live text every 0.5 s
+        with open(f"{self.tmp}/live.log") as fh:
+            self.assertIn("hello from the test", fh.read())
+        time.sleep(4)
+        self.assertFalse(os.path.exists(f"{self.tmp}/doorman-live.txt"))   # cleared when the call ends
 
     def test_caller_hangs_up_during_greeting(self):
         self.ring(5)
