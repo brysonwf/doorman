@@ -1,0 +1,10 @@
+Add to OpenDuo kernel/config/duo2.config (tested 2026-12-17 on 7.3.4-duo2-duo2-voice: modules load, OpenSnitch's queue
+works, Porchlight connected). Without them opensnitchd logs "Error creating queue #0" and enforces nothing.
+
+# OpenSnitch (application firewall) holds new connections in an nfqueue
+CONFIG_NETFILTER_NETLINK_QUEUE=m
+CONFIG_NFT_QUEUE=m
+CONFIG_NETFILTER_XT_TARGET_NFQUEUE=m
+
+Also on the phone: /etc/opensnitchd/default-config.json "ProcMonitorMethod": "proc" (Debian's eBPF objects are built for
+Debian kernels and fail to load on OpenDuo's).
