@@ -63,7 +63,7 @@ def main():
     try:
         from gi.repository import GLibUnix
         on_signal = GLibUnix.signal_add
-    except ImportError:            # older PyGObject
+    except (ImportError, AttributeError):   # older PyGObject (Debian 13: GLibUnix has no signal_add)
         on_signal = GLib.unix_signal_add
     on_signal(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
     on_signal(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
