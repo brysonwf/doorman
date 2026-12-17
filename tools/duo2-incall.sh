@@ -24,8 +24,9 @@ case "${1:-}" in
     [ -n "${2:-}" ] || { echo "usage: $0 record <file.wav>" >&2; exit 2; }
     record_on 1 1 || exit 1
     arecord -q -D "plughw:$CARD,2" -r 16000 -c 1 -f S16_LE "$2" & pid=$!
-    # Doorman stops a recording with SIGINT: pass it on so arecord finishes the WAV, then route off
-    trap 'kill -INT $pid 2>/dev/null; wait $pid; record_on 0 0; exit 0' INT TERM
+    # Doorman stops a recording with SIGINT; a background arecord ignores SIGINT (POSIX), so TERM it (it still
+    # finishes the WAV), then route off
+    trap 'kill -TERM $pid 2>/dev/null; wait $pid; record_on 0 0; exit 0' INT TERM
     wait $pid; record_on 0 0 ;;
   off) off ;;
   *) echo "usage: $0 play <file.wav> | record <file.wav> | off" >&2; exit 2 ;;
