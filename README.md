@@ -58,6 +58,11 @@ on the phone first. SIP: a real call leaves a real voicemail; a caller pressing 
 ## Status
 Cell line tested against a fake ModemManager; SIP line tested with real SIP calls (Asterisk + baresip 1.1).
 
+**Features (2026-12-17):** a call log (`calls.log` in the messages folder: time, line, number, what happened, the
+message's text); messages turned into text on the phone (`transcribe`, e.g. whisper.cpp; `keep_audio = no` keeps text
+only); a live transcript while the caller talks; pick up at any point (Take / `doorman --take`); Debian packages with a
+"Call screening" on/off switch (`tools/package/build-deb.sh`). Next: a chat-style window (live bubbles + Pick up).
+
 **Duo 2 on OpenDuo (checked 2026-12-16 against OpenDuo's 2026-12-15 preview):** calls work both ways over VoLTE (or
 2G) through OpenDuo's own ModemManager build, with wake on calls, so ringing, `Accept` and `Hangup` fit. But call
 audio runs microphone -> ADSP vocproc -> modem with "no audio data crosses Linux" (OpenDuo docs/hardware/audio.md), so
