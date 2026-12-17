@@ -9,7 +9,8 @@ pushing up against". Sources at the end; most carrier evidence is community repo
    PinePhone owners hit this on both. Moving a SIM from an approved phone to an unapproved one can be noticed later.
    T-Mobile and its MVNOs are the lenient ones: they may say "not compatible" yet still work.
    **Our Duo, 12-16:** the Visible (Verizon) SIM was refused, cause "gprs-and-non-gprs-not-allowed" (EMM cause 7), with
-   Verizon's other PLMNs marked forbidden: either the line is not active or Visible/Verizon does not accept this IMEI.
+   Verizon's other PLMNs marked forbidden. CONFIRMED 12-16: Visible's IMEI check says "Your phone isn't compatible
+   with our network, Device: MICROSOFT SURFACE DUO 2". Verizon and its MVNOs are out for the Duo 2.
 2. **Calls need VoLTE.** US 3G is gone and 2G is mostly gone, so a call is VoLTE or nothing. The modem's IMS stack has
    to register, using the modem's own carrier profile (MBN); OpenDuo's 2026-12-15 preview added this (81voltd) but was
    tested on one operator only. Every new carrier is a fresh test (T-Mobile, AT&T, Verizon all differ).
