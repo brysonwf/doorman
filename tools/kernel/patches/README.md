@@ -23,4 +23,7 @@ lanes, broken on this unit. Nothing to patch.
 - DisplayPort: mdss_dp on (4 lanes, up to HBR3), orientation GPIO 81, and a DP bring-up DTB (bringup-j + the PHY <->
   connector link it deletes + mode-switch). Display still works; DP-1 exists; orientation detected. BLOCKER: the ADSP
   reports the dock with 0 alt modes and sends no DP altmode notification to pmic_glink_altmode (stock uses Qualcomm's
-  altmode-glink on SM8350). Next: read the stock altmode-glink protocol. Stock Android does 4K30 via the TB4 dock.
+  altmode-glink on SM8350). Stock altmode-glink (msm-5..4, surfaceduo2/11/2023.501.541) uses the SAME protocol as mainline
+  (owner 0x800C, write 0x15, notify 0x16 | svid<<16, PAN_EN 0x10, 32-byte notify). With pmic_glink_altmode altmode_trace=1
+  (live module swap works; /etc/modprobe.d/duo2-altmode-trace.conf) the firmware ACKs PAN_EN but sent no notify while the
+  dock stayed plugged. NEXT TEST: unplug + replug the dock with tracing on (firmware likely reports only on events).
