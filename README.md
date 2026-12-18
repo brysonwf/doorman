@@ -14,7 +14,20 @@ A call screener and answering machine for a Linux phone. Doorman picks up first:
 Messages land in `~/Voicemail` as `<date>_<time>_<number>.wav` with a `.json` beside it (number, time, length), and a
 desktop notification. Everything stays on the phone.
 
-Built for the Microsoft Surface Duo 2 on mainline Linux (postmarketOS + Phosh), and for any Linux phone or computer.
+Messages can also become text on the phone (`transcribe`, e.g. [whisper.cpp](https://github.com/ggml-org/whisper.cpp));
+then only the text is kept. The Doorman window shows calls, messages and texts as one chat, with an on/off switch.
+
+Built for the Microsoft Surface Duo 2 on mainline Linux ([OpenDuo](https://github.com/OpenDuo), Debian 13), and for any
+Linux phone or computer.
+
+**Status (v0.2.0, 2026-12-18):** works end to end on a Surface Duo 2 with a real cell line: Doorman answers, the caller
+hears the greeting, the message is recorded and transcribed on the phone. On the Duo 2 the call audio never leaves the
+DSP, so it needs in-call playback/record support in the kernel (patches described in
+[docs/kernel-incall.md](docs/kernel-incall.md); not in OpenDuo's kernel yet). SIP lines work on any Linux.
+
+**Voice prompts are not included** in the release packages. Make them once (any PC with Node + ffmpeg):
+`cd tools && npm install msedge-tts && node make-sounds.mjs` writes `sounds/*.wav`; or record your own
+(`greeting.wav`, `ringing.wav`, `sorry.wav`, `beep.wav`; 8 kHz mono) into `/usr/share/doorman/sounds/`.
 
 ## Lines it answers
 | Line | How | Setting |
