@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
-from doormanlib import chatview, history
+from doormanlib import chatview, history, splash
 from doormanlib.config import load_config, DEFAULT_PATH
 from doormanlib.status import STATUS
 
@@ -42,7 +42,7 @@ class Window(Adw.ApplicationWindow):
         view.add_top_bar(header)
         view.add_bottom_bar(self.bar)
         self.toasts = Adw.ToastOverlay(child=view)
-        self.set_content(self.toasts)
+        self.set_content(splash.wrap(self.toasts, "Doorman"))
         self.refresh()
         GLib.timeout_add(500, self.refresh)
 
@@ -119,7 +119,7 @@ def main():
         win = Window(app, messages)
         win.present()
         if a.screenshot:
-            GLib.timeout_add(2000, lambda: (save_png(win, a.screenshot), app.quit()) and False)
+            GLib.timeout_add(3500, lambda: (save_png(win, a.screenshot), app.quit()) and False)   # after the splash
     app.connect("activate", activate)
     return app.run([sys.argv[0]])
 
