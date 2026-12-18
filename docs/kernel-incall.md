@@ -98,3 +98,15 @@ Build tree: tools/kernel/setup-build.sh (WSL, ~/duo2k): v7.3.4 + OpenDuo's 149 p
 
 Risks: the modem may own the stream (no passive CVS on this firmware); then option B is a DSP-side mix via the CVP
 (less likely to exist). Tests need real calls from Bryson's other number.
+
+## Live-call test 2026-12-18 (Tello line, kernel 7.3.4-duo2-duo2-voice via duo2-try)
+- Google Voice (PC, nobody talking) called the Duo: Doorman picked up in 1 s, greeting 14 s (its full length: the
+  playback ran to the end), recorded 32 s, saved. dmesg: `voice: passive CVS session open (path 6, handle 256)` and
+  `(path 7, handle 257)`: **the passive CVS session exists on this firmware during a call** (the big unknown).
+- The recording is digital silence (peak 9 of 32767): not conclusive (the caller end was a silent room through Google
+  Voice's noise suppression). Nobody listened for the greeting.
+- NEXT (needs a person): Bryson calls from his phone, listens for the greeting, talks after the beep; then check the
+  WAV level. If the greeting is silent: check which path (6 or 7) the call uses and that the Incall Music switch of
+  THAT path is set (duo2-incall.sh sets VoiceMMode1); dmesg for CVS playback start errors.
+- Also: the normal (non-try) kernel has no Incall controls ("amixer: Cannot find the given element"): the voice
+  patches must reach OpenDuo's default kernel before Doorman works after a plain reboot.

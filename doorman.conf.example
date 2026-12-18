@@ -23,8 +23,8 @@ notify = notify-send Doorman '{text}'
 play = pw-play {file}
 record = pw-record --channels 1 {file}
 # Surface Duo 2 cell calls (OpenDuo + the voice kernel, docs/kernel-incall.md): sounds go INTO the call instead:
-# play = sh /usr/local/lib/doorman/duo2-incall.sh play {file}
-# record = sh /usr/local/lib/doorman/duo2-incall.sh record {file}
+# play = sh /usr/lib/doorman/duo2-incall.sh play {file}      (.deb; install.sh: /usr/local/lib/doorman)
+# record = sh /usr/lib/doorman/duo2-incall.sh record {file}
 # sip line: baresip's ctrl_tcp address, a long silent file (made on first run), and the real mic/speaker for taking calls
 sip_control = 127.0.0.1:4444
 sip_silence = ~/.local/share/doorman/silence.wav
