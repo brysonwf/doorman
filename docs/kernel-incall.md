@@ -35,7 +35,7 @@ On OpenDuo, cell call audio runs microphone -> ADSP vocproc (CVP) -> modem; "no 
 Android reports the cable as "AC powered", USB link DISCONNECTED, on two cables and after a reboot: D+/D- no longer
 talk (USB 3 lanes were already bad, hardware README). OpenDuo boots by fastboot over USB (surface-duo-windows
 boot-debian.sh on branch worktree-duo2-debian), so no OpenDuo and no kernel testing until the port is repaired.
-Wi-Fi adb still works in Android (192.168.86.166, already paired with downstairsHP). Phone is not rooted.
+Wi-Fi adb still works in Android (over the home network). Phone is not rooted.
 
 ## Design (2026-12-16, from OpenDuo's tree + LineageOS android_kernel_qcom_sm8350 techpack/audio)
 Build tree: tools/kernel/setup-build.sh (WSL, ~/duo2k): v7.3.4 + OpenDuo's 149 patches apply cleanly.
@@ -93,11 +93,11 @@ Build tree: tools/kernel/setup-build.sh (WSL, ~/duo2k): v7.3.4 + OpenDuo's 149 p
 2. If yes: add q6cvs playback/record commands + the three AFE pseudo-ports (q6afe, q6dsp-lpass-ports) + DAIs and routes
    (q6routing) + UCM verbs, so PipeWire sees "Voice Playback" and "Voice Record" devices during calls.
 3. Build in WSL on downstairsHP (OpenDuo kernel/ build steps), install on the Duo with OpenDuo's kernel fallback
-   (a kernel that does not come up falls back by itself), test on real calls with Bryson.
+   (a kernel that does not come up falls back by itself), test on real calls.
 4. Doorman: `play` / `record` commands point at those devices; send the patches to OpenDuo upstream.
 
 Risks: the modem may own the stream (no passive CVS on this firmware); then option B is a DSP-side mix via the CVP
-(less likely to exist). Tests need real calls from Bryson's other number.
+(less likely to exist). Tests need real calls (another phone, or Google Voice in a browser: see the 2026-12-18 notes).
 
 ## Live-call test 2026-12-18 (Tello line, kernel 7.3.4-duo2-duo2-voice via duo2-try)
 - Google Voice (PC, nobody talking) called the Duo: Doorman picked up in 1 s, greeting 14 s (its full length: the
