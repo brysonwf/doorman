@@ -110,3 +110,14 @@ Risks: the modem may own the stream (no passive CVS on this firmware); then opti
   THAT path is set (duo2-incall.sh sets VoiceMMode1); dmesg for CVS playback start errors.
 - Also: the normal (non-try) kernel has no Incall controls ("amixer: Cannot find the given element"): the voice
   patches must reach OpenDuo's default kernel before Doorman works after a plain reboot.
+
+## WORKS 2026-12-18 (same kernel; helper switches VoiceMMode1 AND VoiceMMode2)
+- Playback: Google Voice's incoming audio level during the greeting followed the greeting's own loudness pattern
+  (on / gap / on for 7.6 s), then the beep: the caller hears Doorman.
+- Record: a tone sent as the caller's voice filled the 16 s message (steady level, peaks); a spoken sentence (PC
+  text-to-speech sent as the caller) was recorded and whisper.cpp (base.en, on the Duo) wrote it as text in 6 s:
+  "Hi, this is a test of doorman on the surface duo. Please call me back about the boat's lip tomorrow morning."
+- How to test without a person: in voice.google.com, wrap navigator.mediaDevices.getUserMedia to return a WebAudio
+  stream (tone or a WAV) and read RTCPeerConnection getStats() inbound-rtp audioLevel for what the Duo plays.
+- Left: the voice patches only exist in the duo2-try kernel (branch voice); OpenDuo's default kernel needs them
+  (then: draft the OpenDuo PR, only once complete).
