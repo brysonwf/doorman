@@ -31,7 +31,10 @@ lanes, broken on this unit. Nothing to patch.
   pin assignment D = 2 lanes, HPD toggling 0x04/0x44). They do not reach DRM only because the live rmmod/insmod of
   pmic_glink_altmode replaced the HPD bridge the DP chain bound at boot. NEXT: a clean boot of the DP DTB with the
   tracing module (needs the PC cable for fastboot), then dock + role swap -> expect DP-1 connected.
-  **WORKS 2026-12-17:** after a clean boot the altmode HPD reaches msm_dp, but AUX timed out (-110) until GPIO 26 (the
+  **Detected 2026-12-17 (NOT a picture: Bryson 2026-12-18 "I only saw Android"):** after a clean boot the altmode HPD reaches msm_dp, but AUX timed out (-110) until GPIO 26 (the
   stock qcom,aux-en-gpio: the SBU->AUX switch enable) went high. Then DP-1 connected, EDID read (3840x2160 down) and
   duo-wc drove an LG HDR 4K as an external desktop at 2560x1440 60 Hz (2 lanes, pin assignment D). Patch:
   wip/0001-...-Enable-the-DP-AUX-switch-GPIO-26 (a gpio-hog in the DP DTB). Next: 4 lanes (pin C) for 4K60; send upstream.
+  **2026-12-18:** link training fixed (a 2 ms wait after each drive-setting write; kernel param
+  msm.dp_train_step_delay_us), but the monitor still gets NO picture although the whole display pipeline runs
+  without errors. Linux video out has never shown an image yet. Details: brysonslife duo2-drivers/README.md.
