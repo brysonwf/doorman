@@ -1,13 +1,14 @@
 """The launch splash shared by Bryson's Linux phone apps: the app's name and "altbryson.com" over the window for
-about 3 s, then it fades out (only at launch; never a permanent footer). Same file in each app.
+about 1.2 s, then it fades out; a tap dismisses it at once (only at launch; never a permanent footer).
+Same file in each app.
 Use: window.set_content(splash.wrap(content, "App name"))."""
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk
 
-SHOW_MS = 2400
-FADE_MS = 600
+SHOW_MS = 1200
+FADE_MS = 300
 CSS = b"""
 .splash { background-color: @window_bg_color; }
 .splash-name { font-size: 28pt; font-weight: 800; }
@@ -28,11 +29,23 @@ def wrap(content, name):
     box.append(inner)
     overlay.add_overlay(box)
 
+    state = {"gone": False}
+
+    def gone(*_a):
+        if not state["gone"]:
+            state["gone"] = True
+            overlay.remove_overlay(box)
+
     def fade():
+        if state["gone"]:
+            return False
         target = Adw.PropertyAnimationTarget.new(box, "opacity")
         anim = Adw.TimedAnimation(widget=box, value_from=1.0, value_to=0.0, duration=FADE_MS, target=target)
-        anim.connect("done", lambda _a: overlay.remove_overlay(box))
+        anim.connect("done", gone)
         anim.play()
         return False
+    tap = Gtk.GestureClick()
+    tap.connect("pressed", gone)                  # a tap: away at once
+    box.add_controller(tap)
     GLib.timeout_add(SHOW_MS, fade)
     return overlay
