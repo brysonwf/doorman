@@ -31,3 +31,7 @@ lanes, broken on this unit. Nothing to patch.
   pin assignment D = 2 lanes, HPD toggling 0x04/0x44). They do not reach DRM only because the live rmmod/insmod of
   pmic_glink_altmode replaced the HPD bridge the DP chain bound at boot. NEXT: a clean boot of the DP DTB with the
   tracing module (needs the PC cable for fastboot), then dock + role swap -> expect DP-1 connected.
+  **WORKS 2026-12-17:** after a clean boot the altmode HPD reaches msm_dp, but AUX timed out (-110) until GPIO 26 (the
+  stock qcom,aux-en-gpio: the SBU->AUX switch enable) went high. Then DP-1 connected, EDID read (3840x2160 down) and
+  duo-wc drove an LG HDR 4K as an external desktop at 2560x1440 60 Hz (2 lanes, pin assignment D). Patch:
+  wip/0001-...-Enable-the-DP-AUX-switch-GPIO-26 (a gpio-hog in the DP DTB). Next: 4 lanes (pin C) for 4K60; send upstream.
