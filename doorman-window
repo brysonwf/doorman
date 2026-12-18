@@ -37,12 +37,21 @@ class Window(Adw.ApplicationWindow):
         bar.append(self.button)
         self.bar = Gtk.Revealer(child=bar, transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
         view = Adw.ToolbarView(content=self.scroll)
-        view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Doorman", subtitle="Call screening")))
+        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Doorman", subtitle="Call screening"))
+        header.pack_end(self.onoff())
+        view.add_top_bar(header)
         view.add_bottom_bar(self.bar)
         self.toasts = Adw.ToastOverlay(child=view)
         self.set_content(self.toasts)
         self.refresh()
         GLib.timeout_add(500, self.refresh)
+
+    def onoff(self):
+        """Doorman on/off in the header (one app: Bryson 2026-12-17 "I don't want two different apps")."""
+        sw = Gtk.Switch(valign=Gtk.Align.CENTER, tooltip_text="Doorman answers calls first")
+        sw.set_active(switch("status") == "on")
+        sw.connect("state-set", lambda _s, on: (switch("on" if on else "off"), False)[1])
+        return sw
 
     def stamp(self):
         out = []
@@ -79,6 +88,15 @@ class Window(Adw.ApplicationWindow):
         open(TAKE, "w").close()
         self.toasts.add_toast(Adw.Toast(title="Picking up: talk on the phone now", timeout=3))
         self.refresh()
+
+
+def switch(what):
+    """doorman-switch on|off|status (systemd user service); "off" when it is not installed (tests)."""
+    import subprocess
+    try:
+        return subprocess.run(["doorman-switch", what], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return "off"
 
 
 def save_png(widget, path):

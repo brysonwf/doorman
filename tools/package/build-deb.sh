@@ -14,7 +14,6 @@ cp -r "$here/doorman" "$here/doorman-window" "$here/doormanlib" "$p/usr/lib/door
 ln -s ../lib/doorman/doorman "$p/usr/bin/doorman"; ln -s ../lib/doorman/doorman-window "$p/usr/bin/doorman-window"
 install -m 755 "$here/packaging/doorman-switch" "$p/usr/bin/doorman-switch"
 install -m 644 "$here/packaging/doorman.service" "$p/usr/lib/systemd/user/doorman.service"
-install -m 644 "$here/packaging/call-screening.desktop" "$p/usr/share/applications/call-screening.desktop"
 install -m 644 "$here/packaging/doorman.desktop" "$p/usr/share/applications/doorman.desktop"
 [ -d "$here/sounds" ] && install -m 644 "$here"/sounds/*.wav "$p/usr/share/doorman/sounds/" || true
 cat > "$p/DEBIAN/control" <<CTL

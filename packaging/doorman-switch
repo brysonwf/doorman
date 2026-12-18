@@ -1,9 +1,9 @@
 #!/bin/sh
-# Call screening on/off for the phone's user (the "Call screening" app icon runs `doorman-switch toggle`).
+# Doorman on/off for the phone's user (the switch in the Doorman window runs it).
 #   doorman-switch on | off | toggle | status
 set -u
 svc() { systemctl --user "$@" doorman.service; }
-say() { notify-send -a "Call screening" "Call screening" "$1" 2>/dev/null || echo "$1"; }
+say() { notify-send -a Doorman Doorman "$1" 2>/dev/null || echo "$1"; }
 case "${1:-status}" in
   on)     svc enable --now >/dev/null 2>&1 && say "On: Doorman answers calls first." ;;
   off)    svc disable --now >/dev/null 2>&1 && say "Off: calls ring the phone as usual." ;;

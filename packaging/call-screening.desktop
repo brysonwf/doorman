@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Call screening
-Comment=Turn Doorman on or off: it picks up first, press 1 rings you, else voicemail
-Exec=doorman-switch toggle
-Icon=call-start
-Categories=Telephony;Settings;
-Keywords=calls;screening;voicemail;answering machine;doorman;
