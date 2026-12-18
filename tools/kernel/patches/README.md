@@ -26,4 +26,8 @@ lanes, broken on this unit. Nothing to patch.
   altmode-glink on SM8350). Stock altmode-glink (msm-5..4, surfaceduo2/11/2023.501.541) uses the SAME protocol as mainline
   (owner 0x800C, write 0x15, notify 0x16 | svid<<16, PAN_EN 0x10, 32-byte notify). With pmic_glink_altmode altmode_trace=1
   (live module swap works; /etc/modprobe.d/duo2-altmode-trace.conf) the firmware ACKs PAN_EN but sent no notify while the
-  dock stayed plugged. NEXT TEST: unplug + replug the dock with tracing on (firmware likely reports only on events).
+  dock stayed plugged. A typec data_role swap (echo host > /sys/class/typec/port0/data_role) re-triggers it: the ADSP then
+  sends DP notifications (opcode ff010016, 32 bytes: port 0, orientation 1, mux 03 = USB3+DP, vid 045e, svid ff01,
+  pin assignment D = 2 lanes, HPD toggling 0x04/0x44). They do not reach DRM only because the live rmmod/insmod of
+  pmic_glink_altmode replaced the HPD bridge the DP chain bound at boot. NEXT: a clean boot of the DP DTB with the
+  tracing module (needs the PC cable for fastboot), then dock + role swap -> expect DP-1 connected.
