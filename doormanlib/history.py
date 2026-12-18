@@ -1,5 +1,5 @@
 """Reads what doorman-window shows, with no GTK here so it can be tested: past calls from calls.log and the call
-happening now from doorman-call.json (status.py). Each past call becomes chat items:
+happening now from doorman-call.json (status.py), with texts (texts.log) mixed in by time. Each becomes chat items:
   ("them", text)  the caller's words, left like a chat; ("you", text) what you did, right;
   ("note", text)  a small grey line (hung up, not answered)."""
 import json, os, re
@@ -25,7 +25,26 @@ def past(messages, limit=200):
         except ValueError:
             continue
         out.append({"when": when, "line": parts[1], "number": pretty(parts[2]), "outcome": parts[3], "detail": parts[4],
-                    "items": items(parts[3], parts[4])})
+                    "items": items(parts[3], parts[4]), "kind": "call"})
+    return sorted(out + texts(messages, limit), key=lambda e: e["when"])[-limit:]
+
+
+def texts(messages, limit=200):
+    """texts.log (doormanlib/texts.py): incoming texts on the left like the caller's words, yours on the right."""
+    try:
+        with open(os.path.join(messages, "texts.log"), encoding="utf-8", errors="replace") as f:
+            rows = f.read().splitlines()[-limit:]
+    except OSError:
+        return []
+    out = []
+    for row in rows:
+        parts = row.split("\t", 3) + [""] * 4
+        try:
+            when = datetime.strptime(parts[0], "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            continue
+        out.append({"when": when, "number": pretty(parts[2]), "kind": "text",
+                    "items": [("you" if parts[1] == "out" else "them", parts[3])]})
     return out
 
 

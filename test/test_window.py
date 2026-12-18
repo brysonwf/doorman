@@ -27,6 +27,19 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(calls[1]["items"], [("you", "You picked up")])
         shutil.rmtree(d)
 
+    def test_texts_mix_in_by_time(self):
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "calls.log"), "w") as f:
+            f.write("2026-12-17 09:00:00\tmodem\t+15555550142\tleft a message (3 s)\tHi there\n")
+        with open(os.path.join(d, "texts.log"), "w") as f:
+            f.write("2026-12-17 08:00:00\tin\t+15555550111\tRunning late\tsee you\n"
+                    "bad\n2026-12-17 10:00:00\tout\t+15555550142\tGot it, thanks\n")
+        past = history.past(d)
+        self.assertEqual([e["kind"] for e in past], ["text", "call", "text"])
+        self.assertEqual(past[0]["items"], [("them", "Running late\tsee you")])
+        self.assertEqual(past[2]["items"], [("you", "Got it, thanks")])
+        shutil.rmtree(d)
+
     def test_day_labels(self):
         today = datetime(2026, 12, 17).date()
         self.assertEqual(history.day_label(datetime(2026, 12, 17, 8), today), "Today")

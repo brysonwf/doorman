@@ -56,7 +56,7 @@ def fill(box, calls, current):
     while (child := box.get_first_child()):
         box.remove(child)
     if not calls and not current:
-        box.append(label("No calls yet. When someone calls, Doorman answers and you'll see what they say here.",
+        box.append(label("No calls or texts yet. When someone calls, Doorman answers and you'll see what they say here.",
                          "note", xalign=0.5))
     day = None
     for c in calls:
@@ -64,7 +64,8 @@ def fill(box, calls, current):
         if d != day:
             box.append(label(d, "day", xalign=0.5))
             day = d
-        add_call(box, c["number"], history.clock(c["when"]), c["items"])
+        when = history.clock(c["when"]) + (" · text" if c.get("kind") == "text" else "")
+        add_call(box, c["number"], when, c["items"])
     for c in current:
         if day != "Today":
             box.append(label("Today", "day", xalign=0.5))
@@ -80,8 +81,8 @@ def add_call(box, number, when_text, items):
         if side == "note":
             box.append(label(f"{_esc(number)} · {_esc(text)} · {when_text}", "note", xalign=0.5, markup=True))
             continue
-        if not shown_who and side == "them":
-            box.append(who(number, when_text))
+        if not shown_who and (side == "them" or len(items) == 1):         # your own text: its number + time too
+            box.append(who(number, when_text, side))
             shown_who = True
         box.append(bubble(text, side))
 
