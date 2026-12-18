@@ -9,11 +9,13 @@
 set -u
 CARD=${DUO2_CARD:-$(aplay -l 2>/dev/null | sed -n 's/^card \([0-9]*\):.*SurfaceDuo2.*/\1/p' | head -1)}
 CARD=${CARD:-0}
-PATHN=${DUO2_VOICE_PATH:-VoiceMMode1}
+# both multimode paths: a call opens a passive CVS session on each (path 6 and 7, 2026-12-18) and either may carry it.
+# Never CS-Voice: opening that session during a call reset the phone (OpenDuo VoiceCall.conf).
+PATHS=${DUO2_VOICE_PATH:-VoiceMMode1 VoiceMMode2}
 set_ctl() { amixer -q -c "$CARD" cset "name=$1" "$2"; }
 
-music() { set_ctl "Incall_Music Audio Mixer MultiMedia3" "$1"; set_ctl "$PATHN Incall Music Switch" "$1"; }
-record_on() { set_ctl "MultiMedia3 Mixer VOC_REC_DL" "$1"; set_ctl "$PATHN Incall Record" "$2"; }
+music() { set_ctl "Incall_Music Audio Mixer MultiMedia3" "$1" || return; for p in $PATHS; do set_ctl "$p Incall Music Switch" "$1"; done; }
+record_on() { set_ctl "MultiMedia3 Mixer VOC_REC_DL" "$1" || return; for p in $PATHS; do set_ctl "$p Incall Record" "$2"; done; }
 off() { music 0 2>/dev/null; record_on 0 0 2>/dev/null; }
 
 case "${1:-}" in
