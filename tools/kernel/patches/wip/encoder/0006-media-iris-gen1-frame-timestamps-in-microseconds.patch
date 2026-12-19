@@ -1,0 +1,124 @@
+From 44ce8f2952eafc05dcdbe06563bb93e719f8e5b8 Mon Sep 17 00:00:00 2001
+From: root <root@downstairsHP.localdomain>
+Date: Sat, 19 Dec 2026 17:07:15 -0500
+Subject: [PATCH] media: iris: gen1: frame timestamps in microseconds
+
+HFI gen1 carries the timestamp of a frame in microseconds; the nanosecond
+value of the vb2 buffer was sent as it is. The encoder's rate control takes
+the frame time from it, so every frame looked a thousand times longer and
+the stream came out at many times the bitrate that was set (27 Mbit/s for
+any VBR setting at 1080p). Convert on the way in and out, match the
+timestamp metadata at that resolution and give the client back the value
+it queued.
+
+With it a 1080p30 encode through ffmpeg's v4l2m2m wrapper gives 5.0, 10.0
+and 20.1 Mbit/s for 4, 8 and 16 Mbit/s (the firmware's 25 % VBR boost).
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SrPAP65YDEBidfZZBN2p3E
+---
+ drivers/media/platform/qcom/iris/iris_buffer.c  |  8 +++++---
+ .../platform/qcom/iris/iris_hfi_gen1_command.c  | 17 +++++++++++++----
+ .../platform/qcom/iris/iris_hfi_gen1_response.c |  2 +-
+ 3 files changed, 19 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/iris/iris_buffer.c b/drivers/media/platform/qcom/iris/iris_buffer.c
+index d1a890f82..ea2d1689a 100644
+--- a/drivers/media/platform/qcom/iris/iris_buffer.c
++++ b/drivers/media/platform/qcom/iris/iris_buffer.c
+@@ -924,19 +924,21 @@ iris_helper_find_buf(struct iris_inst *inst, u32 type, u32 idx)
+ 		return v4l2_m2m_dst_buf_remove_by_idx(m2m_ctx, idx);
+ }
+ 
+-static void iris_get_ts_metadata(struct iris_inst *inst, u64 timestamp_ns,
++static void iris_get_ts_metadata(struct iris_inst *inst, u64 *timestamp_ns,
+ 				 struct vb2_v4l2_buffer *vbuf)
+ {
+ 	u32 mask = V4L2_BUF_FLAG_TIMECODE | V4L2_BUF_FLAG_TSTAMP_SRC_MASK;
+ 	u32 i;
+ 
++	/* The firmware may carry the timestamp in microseconds: match there, give back the client's own value */
+ 	for (i = 0; i < ARRAY_SIZE(inst->tss); ++i) {
+-		if (inst->tss[i].ts_ns != timestamp_ns)
++		if (div_u64(inst->tss[i].ts_ns, NSEC_PER_USEC) != div_u64(*timestamp_ns, NSEC_PER_USEC))
+ 			continue;
+ 
+ 		vbuf->flags &= ~mask;
+ 		vbuf->flags |= inst->tss[i].flags;
+ 		vbuf->timecode = inst->tss[i].tc;
++		*timestamp_ns = inst->tss[i].ts_ns;
+ 		return;
+ 	}
+ 
+@@ -982,7 +984,7 @@ int iris_vb2_buffer_done(struct iris_inst *inst, struct iris_buffer *buf)
+ 	if (V4L2_TYPE_IS_CAPTURE(type)) {
+ 		vb2_set_plane_payload(vb2, 0, buf->data_size);
+ 		vbuf->sequence = inst->sequence_cap++;
+-		iris_get_ts_metadata(inst, buf->timestamp, vbuf);
++		iris_get_ts_metadata(inst, &buf->timestamp, vbuf);
+ 	} else {
+ 		vbuf->sequence = inst->sequence_out++;
+ 	}
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+index 752dffd44..cacf51e44 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+@@ -3,6 +3,9 @@
+  * Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+  */
+ 
++#include <linux/math64.h>
++#include <linux/time64.h>
++
+ #include "iris_hfi_gen1.h"
+ #include "iris_hfi_gen1_defines.h"
+ #include "iris_instance.h"
+@@ -275,13 +278,19 @@ static int iris_hfi_gen1_queue_input_buffer(struct iris_inst *inst, struct iris_
+ {
+ 	struct hfi_session_empty_buffer_compressed_pkt com_ip_pkt = {};
+ 	struct hfi_session_empty_buffer_uncompressed_pkt uncom_ip_pkt = {};
++	/*
++	 * HFI gen1 timestamps are in microseconds: the encoder's rate control
++	 * takes the frame time from them (nanoseconds made every frame look
++	 * a thousand times longer, and the bitrate far too high).
++	 */
++	u64 timestamp_us = div_u64(buf->timestamp, NSEC_PER_USEC);
+ 
+ 	if (inst->domain == DECODER) {
+ 		com_ip_pkt.shdr.hdr.size = sizeof(struct hfi_session_empty_buffer_compressed_pkt);
+ 		com_ip_pkt.shdr.hdr.pkt_type = HFI_CMD_SESSION_EMPTY_BUFFER;
+ 		com_ip_pkt.shdr.session_id = inst->session_id;
+-		com_ip_pkt.time_stamp_hi = upper_32_bits(buf->timestamp);
+-		com_ip_pkt.time_stamp_lo = lower_32_bits(buf->timestamp);
++		com_ip_pkt.time_stamp_hi = upper_32_bits(timestamp_us);
++		com_ip_pkt.time_stamp_lo = lower_32_bits(timestamp_us);
+ 		com_ip_pkt.flags = 0;
+ 		com_ip_pkt.mark_target = 0;
+ 		com_ip_pkt.mark_data = 0;
+@@ -297,8 +306,8 @@ static int iris_hfi_gen1_queue_input_buffer(struct iris_inst *inst, struct iris_
+ 			sizeof(struct hfi_session_empty_buffer_uncompressed_pkt);
+ 		uncom_ip_pkt.shdr.hdr.pkt_type = HFI_CMD_SESSION_EMPTY_BUFFER;
+ 		uncom_ip_pkt.shdr.session_id = inst->session_id;
+-		uncom_ip_pkt.time_stamp_hi = upper_32_bits(buf->timestamp);
+-		uncom_ip_pkt.time_stamp_lo = lower_32_bits(buf->timestamp);
++		uncom_ip_pkt.time_stamp_hi = upper_32_bits(timestamp_us);
++		uncom_ip_pkt.time_stamp_lo = lower_32_bits(timestamp_us);
+ 		uncom_ip_pkt.view_id = 0;
+ 		uncom_ip_pkt.flags = buf->flags;
+ 		uncom_ip_pkt.mark_target = 0;
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c
+index 68e8703c9..ae4b2c45b 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c
+@@ -499,7 +499,7 @@ static void iris_hfi_gen1_session_ftb_done(struct iris_inst *inst, void *packet)
+ 			}
+ 		}
+ 	}
+-	buf->timestamp = timestamp_us;
++	buf->timestamp = timestamp_us * NSEC_PER_USEC;
+ 
+ 	switch (pic_type) {
+ 	case HFI_GEN1_PICTURE_IDR:
+-- 
+2.53.0
+
