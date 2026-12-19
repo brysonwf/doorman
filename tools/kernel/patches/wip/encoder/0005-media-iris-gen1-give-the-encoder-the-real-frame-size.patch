@@ -1,0 +1,57 @@
+From 99ad74dd144aa855abbe5c5d585abb5fd03b1649 Mon Sep 17 00:00:00 2001
+From: root <root@downstairsHP.localdomain>
+Date: Sat, 19 Dec 2026 16:58:59 -0500
+Subject: [PATCH] media: iris: gen1: give the encoder the real frame size
+
+The raw format is aligned for the buffer layout (width to 128, height to 32)
+and the coded format to the codec's block size, and both were sent to the
+firmware as the frame size: a 1920x1080 encode produced an uncropped
+1920x1088 stream. The stride and scanlines already go in the plane info, so
+send the size the client set (and its crop) and the firmware writes the
+cropping itself, as the vendor driver does.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SrPAP65YDEBidfZZBN2p3E
+---
+ .../platform/qcom/iris/iris_hfi_gen1_command.c | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+index ce93f654b..752dffd44 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+@@ -796,6 +796,15 @@ static int iris_hfi_gen1_set_resolution(struct iris_inst *inst, u32 plane)
+ 		fs.buffer_type = HFI_BUFFER_INPUT;
+ 		fs.width = inst->fmt_src->fmt.pix_mp.width;
+ 		fs.height = inst->fmt_src->fmt.pix_mp.height;
++		/*
++		 * The encoder's raw format is aligned for the buffer layout
++		 * (the stride and scanlines go in the plane info); the frame
++		 * itself has the size the client asked for.
++		 */
++		if (inst->domain == ENCODER) {
++			fs.width = inst->enc_raw_width;
++			fs.height = inst->enc_raw_height;
++		}
+ 
+ 		ret = hfi_gen1_set_property(inst, ptype, &fs, sizeof(fs));
+ 		if (ret)
+@@ -808,6 +817,15 @@ static int iris_hfi_gen1_set_resolution(struct iris_inst *inst, u32 plane)
+ 
+ 	fs.width = inst->fmt_dst->fmt.pix_mp.width;
+ 	fs.height = inst->fmt_dst->fmt.pix_mp.height;
++	/*
++	 * The coded format is aligned to the codec's block size; give the
++	 * firmware the visible size and it writes the cropping itself
++	 * (1920x1080 instead of an uncropped 1920x1088 stream).
++	 */
++	if (inst->domain == ENCODER) {
++		fs.width = inst->enc_scale_width;
++		fs.height = inst->enc_scale_height;
++	}
+ 
+ 	return hfi_gen1_set_property(inst, ptype, &fs, sizeof(fs));
+ }
+-- 
+2.53.0
+
