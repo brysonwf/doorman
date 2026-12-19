@@ -1,0 +1,68 @@
+From 5ea3b4f0a11243752e7770066f332cd281758fad Mon Sep 17 00:00:00 2001
+From: root <root@downstairsHP.localdomain>
+Date: Sat, 19 Dec 2026 18:45:30 -0500
+Subject: [PATCH] media: iris: gen1: turn the firmware's encoder blur off
+
+Without a blur setting the firmware blurs the picture by itself when the
+rate control runs out of QP. On SM8350 it then stops a few milliseconds
+after the first frames coded at the highest QP (a watchdog interrupt, the
+session is lost): 1080p at 1 to 3 Mbit/s failed after 20 to 120 frames, or
+hung. The vendor driver always sends a blur frame size; the size of the
+frame itself means no blurring. Send that, the driver has no control to
+manage the blur.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SrPAP65YDEBidfZZBN2p3E
+---
+ .../platform/qcom/iris/iris_hfi_gen1_command.c    | 15 +++++++++++++++
+ .../platform/qcom/iris/iris_hfi_gen1_defines.h    |  1 +
+ 2 files changed, 16 insertions(+)
+
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+index 78e93227c..bf061f2b9 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+@@ -534,6 +534,7 @@ iris_hfi_gen1_packet_session_set_property(struct hfi_session_set_property_pkt *p
+ 	packet->data[0] = ptype;
+ 
+ 	switch (ptype) {
++	case HFI_PROPERTY_CONFIG_VENC_BLUR_FRAME_SIZE:
+ 	case HFI_PROPERTY_PARAM_FRAME_SIZE: {
+ 		struct hfi_framesize *in = pdata, *fsize = prop_data;
+ 
+@@ -851,6 +852,20 @@ static int iris_hfi_gen1_set_resolution(struct iris_inst *inst, u32 plane)
+ 		ret = hfi_gen1_set_property(inst, ptype, &fs, sizeof(fs));
+ 		if (ret)
+ 			return ret;
++
++		/*
++		 * Left alone, the firmware blurs the picture by itself when the
++		 * rate control runs out of QP, and stops (a watchdog, the
++		 * session is lost) on the frame after it reached the highest
++		 * QP. A blur size equal to the frame size turns all blurring
++		 * off, as the vendor driver does when it cannot be used.
++		 */
++		if (inst->domain == ENCODER) {
++			ret = hfi_gen1_set_property(inst, HFI_PROPERTY_CONFIG_VENC_BLUR_FRAME_SIZE,
++						    &fs, sizeof(fs));
++			if (ret)
++				return ret;
++		}
+ 	}
+ 	if (inst->domain == DECODER)
+ 		fs.buffer_type = HFI_BUFFER_OUTPUT2;
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h b/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
+index 5f9cbf396..21ad77064 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
+@@ -163,6 +163,7 @@
+ #define HFI_PROPERTY_CONFIG_VENC_USELTRFRAME			0x200600a
+ #define HFI_PROPERTY_CONFIG_VENC_SYNC_FRAME_SEQUENCE_HEADER	0x2006008
+ #define HFI_PROPERTY_CONFIG_VENC_HIER_P_ENH_LAYER		0x200600b
++#define HFI_PROPERTY_CONFIG_VENC_BLUR_FRAME_SIZE		0x2006010
+ 
+ struct hfi_pkt_hdr {
+ 	u32 size;
+-- 
+2.53.0
+
