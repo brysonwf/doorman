@@ -1,0 +1,149 @@
+From fdaa21fe9f1ae4d5474cad60dda25b020c7b8e97 Mon Sep 17 00:00:00 2001
+From: root <root@downstairsHP.localdomain>
+Date: Sat, 19 Dec 2026 16:53:19 -0500
+Subject: [PATCH 2/4] iommu/arm-smmu-qcom: support streams of a secure VM
+ (qcom,iommu-vmid)
+
+Some masters drive, beside their normal streams, a stream that belongs to a
+secure VM: the SM8350 video core reads the encoder's persist buffer through
+its secure non-pixel stream (0x2104, VMID_CP_NON_PIXEL) in every session.
+The kernel programs the context bank, but the hypervisor checks what the
+stream touches, the page table walk included, against that VM's memory.
+
+- Share the page tables of a client with "qcom,iommu-vmid" with that VM,
+  read only, through the io-pgtable allocation hooks (the vendor kernel's
+  arm_smmu_assign_table()).
+- The hypervisor drops the stream match of such a stream when it is written
+  while the S2CR still points at the bypass context bank, where every
+  stream starts (it reads back as 0), and refuses it in a context bank
+  shared with a normal stream. Write the SMR again once the S2CR points at
+  the stream's own context bank.
+
+Without the stream the first encoded frame resets the SoC, silently.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SrPAP65YDEBidfZZBN2p3E
+---
+ drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c | 72 ++++++++++++++++++++++
+ drivers/iommu/arm/arm-smmu/arm-smmu.h      |  1 +
+ 2 files changed, 73 insertions(+)
+
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+index 3dd8335c4..17480c6f6 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2019, The Linux Foundation. All rights reserved.
+  */
+ 
++#include <dt-bindings/firmware/qcom,scm.h>
+ #include <linux/acpi.h>
+ #include <linux/adreno-smmu-priv.h>
+ #include <linux/delay.h>
+@@ -431,6 +432,53 @@ static const struct of_device_id qcom_smmu_client_of_match[] __maybe_unused = {
+ 	{ }
+ };
+ 
++/*
++ * A "master side secure" stream (a client's "qcom,iommu-vmid") is translated
++ * by a context bank the kernel programs, but the hypervisor checks every
++ * access of that stream, the table walk included, against the memory of the
++ * stream's VM. So the page tables have to be shared with that VM, read only,
++ * as the vendor kernel does (arm_smmu_assign_table()); the client shares the
++ * buffers it maps there.
++ */
++static void *qcom_smmu_secure_pgtable_alloc(void *cookie, size_t size, gfp_t gfp)
++{
++	struct arm_smmu_domain *smmu_domain = cookie;
++	struct qcom_scm_vmperm vm[] = {
++		{ QCOM_SCM_VMID_HLOS, QCOM_SCM_PERM_RW },
++		{ smmu_domain->secure_vmid, QCOM_SCM_PERM_READ },
++	};
++	u64 src = BIT_ULL(QCOM_SCM_VMID_HLOS);
++	void *pages;
++
++	/* The assignment is a (sleeping) call into the hypervisor */
++	if (WARN_ON_ONCE(!gfpflags_allow_blocking(gfp)))
++		return NULL;
++
++	pages = alloc_pages_exact(size, gfp | __GFP_ZERO);
++	if (!pages)
++		return NULL;
++
++	if (qcom_scm_assign_mem(virt_to_phys(pages), PAGE_ALIGN(size), &src, vm, ARRAY_SIZE(vm))) {
++		free_pages_exact(pages, size);
++		return NULL;
++	}
++
++	return pages;
++}
++
++static void qcom_smmu_secure_pgtable_free(void *cookie, void *pages, size_t size)
++{
++	struct arm_smmu_domain *smmu_domain = cookie;
++	struct qcom_scm_vmperm vm[] = { { QCOM_SCM_VMID_HLOS, QCOM_SCM_PERM_RWX } };
++	u64 src = BIT_ULL(QCOM_SCM_VMID_HLOS) | BIT_ULL(smmu_domain->secure_vmid);
++
++	/* Memory the kernel did not get back is lost, not reused */
++	if (WARN_ON(qcom_scm_assign_mem(virt_to_phys(pages), PAGE_ALIGN(size), &src, vm, ARRAY_SIZE(vm))))
++		return;
++
++	free_pages_exact(pages, size);
++}
++
+ static int qcom_smmu_init_context(struct arm_smmu_domain *smmu_domain,
+ 		struct io_pgtable_cfg *pgtbl_cfg, struct device *dev)
+ {
+@@ -446,6 +494,12 @@ static int qcom_smmu_init_context(struct arm_smmu_domain *smmu_domain,
+ 	if (client_match)
+ 		qcom_smmu_set_actlr_dev(dev, smmu, cbndx, client_match);
+ 
++	if (dev->of_node &&
++	    !of_property_read_u32(dev->of_node, "qcom,iommu-vmid", &smmu_domain->secure_vmid)) {
++		pgtbl_cfg->alloc = qcom_smmu_secure_pgtable_alloc;
++		pgtbl_cfg->free = qcom_smmu_secure_pgtable_free;
++	}
++
+ 	return 0;
+ }
+ 
+@@ -580,6 +634,24 @@ static void qcom_smmu_write_s2cr(struct arm_smmu_device *smmu, int idx)
+ 	      FIELD_PREP(ARM_SMMU_S2CR_CBNDX, cbndx) |
+ 	      FIELD_PREP(ARM_SMMU_S2CR_PRIVCFG, s2cr->privcfg);
+ 	arm_smmu_gr0_write(smmu, ARM_SMMU_GR0_S2CR(idx), reg);
++
++	/*
++	 * The hypervisor drops the stream match of a secure stream that is
++	 * written while its S2CR points at the bypass context bank, which is
++	 * where a stream starts (the write reads back as 0). Write it again
++	 * once the stream translates through a context bank of its own.
++	 */
++	if (smmu->smrs && smmu->smrs[idx].valid && type == S2CR_TYPE_TRANS &&
++	    !(qsmmu->bypass_quirk && cbndx == qsmmu->bypass_cbndx) &&
++	    !(smmu->features & ARM_SMMU_FEAT_EXIDS)) {
++		reg = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_SMR(idx));
++		if (!(reg & ARM_SMMU_SMR_VALID)) {
++			reg = FIELD_PREP(ARM_SMMU_SMR_ID, smmu->smrs[idx].id) |
++			      FIELD_PREP(ARM_SMMU_SMR_MASK, smmu->smrs[idx].mask) |
++			      ARM_SMMU_SMR_VALID;
++			arm_smmu_gr0_write(smmu, ARM_SMMU_GR0_SMR(idx), reg);
++		}
++	}
+ }
+ 
+ static int qcom_smmu_def_domain_type(struct device *dev)
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu.h b/drivers/iommu/arm/arm-smmu/arm-smmu.h
+index 26d2e33cd..251bd71f3 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu.h
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu.h
+@@ -381,6 +381,7 @@ struct arm_smmu_domain {
+ 	unsigned long			pgtbl_quirks;
+ 	const struct iommu_flush_ops	*flush_ops;
+ 	struct arm_smmu_cfg		cfg;
++	u32				secure_vmid; /* Qualcomm: VM that walks the tables */
+ 	enum arm_smmu_domain_stage	stage;
+ 	struct mutex			init_mutex; /* Protects smmu pointer */
+ 	spinlock_t			cb_lock; /* Serialises ATS1* ops and TLB syncs */
+-- 
+2.53.0
+

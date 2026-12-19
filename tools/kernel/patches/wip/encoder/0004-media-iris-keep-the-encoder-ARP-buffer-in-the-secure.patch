@@ -1,0 +1,269 @@
+From 65eacf48d785992a1e247da08ec8cc41b24c11a7 Mon Sep 17 00:00:00 2001
+From: root <root@downstairsHP.localdomain>
+Date: Sat, 19 Dec 2026 16:53:19 -0500
+Subject: [PATCH 4/4] media: iris: keep the encoder ARP buffer in the secure
+ non-pixel context
+
+The SM8350 firmware reads the encoder's persist (ARP) buffer through the
+secure non-pixel stream in every session, secure or not; the vendor driver
+allocates it from the secure heap for VMID_CP_NON_PIXEL and maps it in the
+secure non-pixel context bank (msm_smem.c, alloc_dma_mem()). Mapped in the
+normal context, the first frame resets the SoC.
+
+When the device tree describes that context (a secure-non-pixel child),
+allocate the buffer for it, below the non-secure addresses as the vendor's
+pool, and give its memory to the secure VM; take it back before it is
+freed.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SrPAP65YDEBidfZZBN2p3E
+---
+ .../media/platform/qcom/iris/iris_buffer.c    | 81 ++++++++++++++++++-
+ .../media/platform/qcom/iris/iris_buffer.h    |  4 +
+ drivers/media/platform/qcom/iris/iris_core.h  |  4 +
+ drivers/media/platform/qcom/iris/iris_probe.c | 44 ++++++++++
+ 4 files changed, 130 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/iris/iris_buffer.c b/drivers/media/platform/qcom/iris/iris_buffer.c
+index eb8de60c1..d1a890f82 100644
+--- a/drivers/media/platform/qcom/iris/iris_buffer.c
++++ b/drivers/media/platform/qcom/iris/iris_buffer.c
+@@ -3,6 +3,10 @@
+  * Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+  */
+ 
++#include <dt-bindings/firmware/qcom,scm.h>
++#include <linux/dma-mapping.h>
++#include <linux/firmware/qcom/qcom_scm.h>
++#include <linux/scatterlist.h>
+ #include <media/v4l2-event.h>
+ #include <media/v4l2-mem2mem.h>
+ 
+@@ -527,6 +531,59 @@ void iris_get_internal_buffers(struct iris_inst *inst, u32 plane)
+ 		iris_fill_internal_buf_info(inst, internal_buf_type[i]);
+ }
+ 
++static bool iris_buffer_is_secure_non_pixel(struct iris_inst *inst, enum iris_buffer_type buffer_type)
++{
++	return inst->core->sec_np_dev && inst->domain == ENCODER && buffer_type == BUF_ARP;
++}
++
++/*
++ * Give a buffer of the secure non-pixel context to that VM, alone (the
++ * hypervisor refuses to share it with the kernel), or take it back.
++ */
++static int iris_buffer_assign(struct iris_buffer *buffer, bool secure)
++{
++	struct qcom_scm_vmperm vm = {
++		.vmid = secure ? QCOM_SCM_VMID_CP_NON_PIXEL : QCOM_SCM_VMID_HLOS,
++		.perm = secure ? QCOM_SCM_PERM_RW : QCOM_SCM_PERM_RWX,
++	};
++	u32 from = secure ? QCOM_SCM_VMID_HLOS : QCOM_SCM_VMID_CP_NON_PIXEL;
++	struct scatterlist *sg, *undo;
++	struct sg_table sgt;
++	int ret, i, j;
++
++	ret = dma_get_sgtable_attrs(buffer->dma_dev, &sgt, buffer->kvaddr, buffer->device_addr,
++				    buffer->buffer_size, buffer->dma_attrs);
++	if (ret)
++		return ret;
++
++	for_each_sgtable_sg(&sgt, sg, i) {
++		u64 src = BIT_ULL(from);
++
++		ret = qcom_scm_assign_mem(sg_phys(sg), sg->length, &src, &vm, 1);
++		if (ret)
++			break;
++	}
++
++	if (ret) {
++		/* Back to where the chunks done so far came from; what stays behind is lost */
++		vm.vmid = from;
++		vm.perm = secure ? QCOM_SCM_PERM_RWX : QCOM_SCM_PERM_RW;
++		for_each_sgtable_sg(&sgt, undo, j) {
++			u64 src = BIT_ULL(secure ? QCOM_SCM_VMID_CP_NON_PIXEL : QCOM_SCM_VMID_HLOS);
++
++			if (j >= i)
++				break;
++			WARN_ON(qcom_scm_assign_mem(sg_phys(undo), undo->length, &src, &vm, 1));
++		}
++	} else {
++		buffer->secure = secure;
++	}
++
++	sg_free_table(&sgt);
++
++	return ret;
++}
++
+ static int iris_create_internal_buffer(struct iris_inst *inst,
+ 				       enum iris_buffer_type buffer_type, u32 index)
+ {
+@@ -546,14 +603,30 @@ static int iris_create_internal_buffer(struct iris_inst *inst,
+ 	buffer->index = index;
+ 	buffer->buffer_size = buffers->size;
+ 	buffer->dma_attrs = DMA_ATTR_WRITE_COMBINE | DMA_ATTR_NO_KERNEL_MAPPING;
++	buffer->dma_dev = core->dev;
++	if (iris_buffer_is_secure_non_pixel(inst, buffer_type)) {
++		buffer->dma_dev = core->sec_np_dev;
++		buffer->buffer_size = PAGE_ALIGN(buffer->buffer_size);
++	}
+ 
+-	buffer->kvaddr = dma_alloc_attrs(core->dev, buffer->buffer_size,
++	buffer->kvaddr = dma_alloc_attrs(buffer->dma_dev, buffer->buffer_size,
+ 					 &buffer->device_addr, GFP_KERNEL, buffer->dma_attrs);
+ 	if (!buffer->kvaddr) {
+ 		kfree(buffer);
+ 		return -ENOMEM;
+ 	}
+ 
++	if (buffer->dma_dev != core->dev) {
++		int ret = iris_buffer_assign(buffer, true);
++
++		if (ret) {
++			dma_free_attrs(buffer->dma_dev, buffer->buffer_size, buffer->kvaddr,
++				       buffer->device_addr, buffer->dma_attrs);
++			kfree(buffer);
++			return ret;
++		}
++	}
++
+ 	list_add_tail(&buffer->list, &buffers->list);
+ 
+ 	return 0;
+@@ -653,8 +726,10 @@ void iris_destroy_internal_buffer(struct iris_inst *inst, struct iris_buffer *bu
+ 	struct iris_core *core = inst->core;
+ 
+ 	list_del(&buffer->list);
+-	dma_free_attrs(core->dev, buffer->buffer_size, buffer->kvaddr,
+-		       buffer->device_addr, buffer->dma_attrs);
++	/* Memory that could not be taken back from the secure VM is lost, not freed */
++	if (!buffer->secure || !iris_buffer_assign(buffer, false))
++		dma_free_attrs(buffer->dma_dev ? : core->dev, buffer->buffer_size, buffer->kvaddr,
++			       buffer->device_addr, buffer->dma_attrs);
+ 	kfree(buffer);
+ }
+ 
+diff --git a/drivers/media/platform/qcom/iris/iris_buffer.h b/drivers/media/platform/qcom/iris/iris_buffer.h
+index ab8e5d953..c1ec127d3 100644
+--- a/drivers/media/platform/qcom/iris/iris_buffer.h
++++ b/drivers/media/platform/qcom/iris/iris_buffer.h
+@@ -79,6 +79,8 @@ enum iris_buffer_attributes {
+  * @device_addr: device address of the buffer
+  * @kvaddr: kernel virtual address of the buffer
+  * @dma_attrs: dma attributes
++ * @dma_dev: device the buffer was allocated and mapped for
++ * @secure: the memory belongs to the secure non-pixel VM, not to the kernel
+  * @flags: buffer flags. It is represented as bit masks.
+  * @timestamp: timestamp of the buffer in nano seconds (ns)
+  * @attr: enum for iris buffer attributes
+@@ -96,6 +98,8 @@ struct iris_buffer {
+ 	dma_addr_t			device_addr;
+ 	void				*kvaddr;
+ 	unsigned long			dma_attrs;
++	struct device			*dma_dev;
++	bool				secure;
+ 	u32				flags; /* V4L2_BUF_FLAG_* */
+ 	u64				timestamp;
+ 	enum iris_buffer_attributes	attr;
+diff --git a/drivers/media/platform/qcom/iris/iris_core.h b/drivers/media/platform/qcom/iris/iris_core.h
+index 3e4cf652b..24c418989 100644
+--- a/drivers/media/platform/qcom/iris/iris_core.h
++++ b/drivers/media/platform/qcom/iris/iris_core.h
+@@ -28,6 +28,8 @@ struct icc_info {
+ 
+ #define IRIS_NP_RESERVE_IOVA_START	0x0
+ #define IRIS_NP_RESERVE_IOVA_SIZE	0x25800000
++/* The secure non-pixel pool ends where the non-secure one starts */
++#define IRIS_SEC_NP_IOVA_END		0x25800000
+ 
+ enum domain_type {
+ 	ENCODER	= BIT(0),
+@@ -40,6 +42,7 @@ struct qcom_ubwc_cfg_data;
+  * struct iris_core - holds core parameters valid for all instances
+  *
+  * @dev: reference to device structure
++ * @sec_np_dev: device of the secure non-pixel context (encoder ARP buffer), or NULL
+  * @reg_base: IO memory base address
+  * @irq: iris irq
+  * @v4l2_dev: a holder for v4l2 device structure
+@@ -86,6 +89,7 @@ struct qcom_ubwc_cfg_data;
+ 
+ struct iris_core {
+ 	struct device				*dev;
++	struct device				*sec_np_dev;
+ 	void __iomem				*reg_base;
+ 	int					irq;
+ 	struct v4l2_device			v4l2_dev;
+diff --git a/drivers/media/platform/qcom/iris/iris_probe.c b/drivers/media/platform/qcom/iris/iris_probe.c
+index c4b8b4be3..b102fda29 100644
+--- a/drivers/media/platform/qcom/iris/iris_probe.c
++++ b/drivers/media/platform/qcom/iris/iris_probe.c
+@@ -6,6 +6,9 @@
+ #include <linux/clk.h>
+ #include <linux/interconnect.h>
+ #include <linux/module.h>
++#include <linux/of.h>
++#include <linux/of_platform.h>
++#include <linux/platform_device.h>
+ #include <linux/pm_domain.h>
+ #include <linux/pm_opp.h>
+ #include <linux/pm_runtime.h>
+@@ -274,6 +277,43 @@ static void iris_sys_error_handler(struct work_struct *work)
+ 	iris_core_init(core);
+ }
+ 
++/*
++ * Some firmware (SM8350) reads the encoder's ARP buffer through the secure
++ * non-pixel stream in every session: that stream is a child device with a
++ * context bank of its own. Its addresses end where the non-secure ones start.
++ */
++static int iris_init_secure_non_pixel(struct iris_core *core)
++{
++	struct platform_device *pdev;
++	struct device_node *np;
++	int ret;
++
++	np = of_get_compatible_child(core->dev->of_node, "qcom,sm8350-iris-secure-non-pixel");
++	if (!np)
++		return 0;
++
++	ret = devm_of_platform_populate(core->dev);
++	if (ret) {
++		of_node_put(np);
++		return ret;
++	}
++
++	pdev = of_find_device_by_node(np);
++	of_node_put(np);
++	if (!pdev)
++		return -ENODEV;
++
++	ret = dma_set_mask_and_coherent(&pdev->dev, IRIS_SEC_NP_IOVA_END - 1);
++	if (ret) {
++		put_device(&pdev->dev);
++		return ret;
++	}
++
++	core->sec_np_dev = &pdev->dev;
++
++	return devm_add_action_or_reset(core->dev, (void (*)(void *))put_device, core->sec_np_dev);
++}
++
+ static int iris_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -329,6 +369,10 @@ static int iris_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return ret;
+ 
++	ret = iris_init_secure_non_pixel(core);
++	if (ret)
++		goto err_unresv_iova_region;
++
+ 	ret = v4l2_device_register(dev, &core->v4l2_dev);
+ 	if (ret)
+ 		goto err_unresv_iova_region;
+-- 
+2.53.0
+
