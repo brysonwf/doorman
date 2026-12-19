@@ -38,3 +38,14 @@ lanes, broken on this unit. Nothing to patch.
   **2026-12-18:** link training fixed (a 2 ms wait after each drive-setting write; kernel param
   msm.dp_train_step_delay_us), but the monitor still gets NO picture although the whole display pipeline runs
   without errors. Linux video out has never shown an image yet. Details: brysonslife duo2-drivers/README.md.
+
+## Video out over USB-C DP (wip/dp/, 2026-12-18) - working on kernel 7.3.4-duo2-duo2-voice6
+Series on top of OpenDuo's kernel (branch `voice` in ~/duo2k/linux). The LG 42" OLED (USB-C) shows the desktop at
+2560x1440@60 with 0 display errors after a clean plug-in. The two fixes that made failures recoverable:
+- 0011 phy: qcom-qmp-combo: the DP PLL lock result was dropped; a PHY that did not lock left
+  `disp_cc_mdss_dp_link_clk` "stuck at off" for every later try until reboot. Now checked and retried.
+- 0012 drm/msm/dp: a failed link training left the monitor's CRTC scanning into a dead link (endless vblank timeouts,
+  later wedged DSI panels). Now reported as link-status BAD + hotplug so the compositor sets the mode again.
+The rest are bring-up and test switches (2-lane DTB `dp2l` = the one in use; HBR cap, LTTPR, single-LM, mixer
+preference: test-only module params). Lesson: most EQ ("link training #2") failures were a half-seated plug.
+Still to check before an OpenDuo PR: replug, monitor sleep/wake, reboot (Bryson: complete work before any PR).

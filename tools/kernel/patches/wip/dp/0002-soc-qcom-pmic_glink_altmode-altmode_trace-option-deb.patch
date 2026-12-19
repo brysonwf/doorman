@@ -1,0 +1,38 @@
+From 899579e9f90e4ecf5e936cb8cda9c76ea0e7ecf5 Mon Sep 17 00:00:00 2001
+From: duo2 <duo2@localhost>
+Date: Thu, 17 Dec 2026 18:25:36 -0500
+Subject: [PATCH 02/12] soc: qcom: pmic_glink_altmode: altmode_trace option
+ (debugging)
+
+---
+ drivers/soc/qcom/pmic_glink_altmode.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/soc/qcom/pmic_glink_altmode.c b/drivers/soc/qcom/pmic_glink_altmode.c
+index 465e5d231..cb780d798 100644
+--- a/drivers/soc/qcom/pmic_glink_altmode.c
++++ b/drivers/soc/qcom/pmic_glink_altmode.c
+@@ -505,6 +505,10 @@ static void pmic_glink_altmode_sc8280xp_notify(struct pmic_glink_altmode *altmod
+ 	queue_work(system_freezable_wq, &alt_port->work);
+ }
+ 
++static bool altmode_trace;
++module_param(altmode_trace, bool, 0644);
++MODULE_PARM_DESC(altmode_trace, "log every altmode message (debugging)");
++
+ static void pmic_glink_altmode_callback(const void *data, size_t len, void *priv)
+ {
+ 	struct pmic_glink_altmode *altmode = priv;
+@@ -514,6 +518,9 @@ static void pmic_glink_altmode_callback(const void *data, size_t len, void *priv
+ 
+ 	opcode = le32_to_cpu(hdr->opcode) & 0xff;
+ 	svid = le32_to_cpu(hdr->opcode) >> 16;
++	if (altmode_trace)
++		dev_info(altmode->dev, "msg len %zu opcode %08x: %*ph\n", len,
++			 le32_to_cpu(hdr->opcode), (int)min_t(size_t, len, 48), data);
+ 
+ 	switch (opcode) {
+ 	case USBC_CMD_WRITE_REQ:
+-- 
+2.53.0
+

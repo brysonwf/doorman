@@ -1,0 +1,53 @@
+From b52d654ff0d288422807a66a462f8b97eb1daab9 Mon Sep 17 00:00:00 2001
+From: duo2 <duo2@localhost>
+Date: Thu, 17 Dec 2026 21:26:33 -0500
+Subject: [PATCH 04/12] drm/msm/dpu: rm: Prefer mixers without DSPP when none
+ are needed
+
+With two DSC panels holding LM_0..LM_3 (all with DSPPs) and an external DP
+display needing a 2-LM topology, the first-fit search can give DP the
+DSPP-capable pair; a panel that then needs DSPPs only finds LM_4/LM_5,
+fails with -ENAVAIL ('LM_4, invalid DSPP_-1') and its pipeline stalls
+(garbage on the panel). Try mixers without a DSPP first when the topology
+needs none.
+---
+ drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c
+index 7e77d88f8..f629b5240 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c
+@@ -359,18 +359,27 @@ static int _dpu_rm_reserve_lms(struct dpu_rm *rm,
+ 	int lm_idx[MAX_BLOCKS];
+ 	int pp_idx[MAX_BLOCKS];
+ 	int dspp_idx[MAX_BLOCKS] = {0};
+-	int i, lm_count = 0;
++	int i, pass, lm_count = 0;
+ 
+ 	if (!topology->num_lm) {
+ 		DPU_ERROR("zero LMs in topology\n");
+ 		return -EINVAL;
+ 	}
+ 
+-	/* Find a primary mixer */
++	/*
++	 * Find a primary mixer. A topology without DSPPs first tries the mixers
++	 * that have none, so that it does not take the DSPP-capable ones another
++	 * CRTC needs (e.g. two DSC panels using LM_0..LM_3, an external display
++	 * getting LM_4/LM_5); then any mixer.
++	 */
++	for (pass = (topology->num_dspp || topology->num_dsc) ? 1 : 0;
++	     pass < 2 && lm_count < topology->num_lm; pass++)
+ 	for (i = 0; i < ARRAY_SIZE(rm->mixer_blks) &&
+ 			lm_count < topology->num_lm; i++) {
+ 		if (!rm->mixer_blks[i])
+ 			continue;
++		if (pass == 0 && to_dpu_hw_mixer(rm->mixer_blks[i])->cap->dspp)
++			continue;
+ 
+ 		/*
+ 		 * Reset lm_count to an even index. This will drop the previous
+-- 
+2.53.0
+

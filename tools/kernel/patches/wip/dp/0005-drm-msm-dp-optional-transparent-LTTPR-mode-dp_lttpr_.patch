@@ -1,0 +1,45 @@
+From 15caa3a9176ee07d4f44d8a7797b6da3f0a78640 Mon Sep 17 00:00:00 2001
+From: duo2 <duo2@localhost>
+Date: Fri, 18 Dec 2026 06:52:40 -0500
+Subject: [PATCH 05/12] drm/msm/dp: optional transparent LTTPR mode
+ (dp_lttpr_transparent)
+
+---
+ drivers/gpu/drm/msm/dp/dp_display.c | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/drivers/gpu/drm/msm/dp/dp_display.c b/drivers/gpu/drm/msm/dp/dp_display.c
+index 4dcbd9b99..0023f27e6 100644
+--- a/drivers/gpu/drm/msm/dp/dp_display.c
++++ b/drivers/gpu/drm/msm/dp/dp_display.c
+@@ -245,6 +245,15 @@ static const struct component_ops msm_dp_display_comp_ops = {
+ 	.unbind = msm_dp_display_unbind,
+ };
+ 
++/*
++ * Some docks' LTTPRs (retimers) fail link training in non-transparent mode while working
++ * as plain repeaters: with dp_lttpr_transparent=1 every LTTPR is left in transparent mode
++ * and the link is trained end to end (their caps still limit the rate and lanes).
++ */
++static bool dp_lttpr_transparent;
++module_param(dp_lttpr_transparent, bool, 0644);
++MODULE_PARM_DESC(dp_lttpr_transparent, "Keep DP LTTPRs in transparent mode (no per-LTTPR link training)");
++
+ static int msm_dp_display_lttpr_init(struct msm_dp_display_private *dp, u8 *dpcd)
+ {
+ 	int rc, lttpr_count;
+@@ -252,6 +261,11 @@ static int msm_dp_display_lttpr_init(struct msm_dp_display_private *dp, u8 *dpcd
+ 	if (drm_dp_read_lttpr_common_caps(dp->aux, dpcd, dp->link->lttpr_common_caps))
+ 		return 0;
+ 
++	if (dp_lttpr_transparent) {
++		drm_dp_lttpr_set_transparent_mode(dp->aux, true);
++		return 0;
++	}
++
+ 	lttpr_count = drm_dp_lttpr_count(dp->link->lttpr_common_caps);
+ 	rc = drm_dp_lttpr_init(dp->aux, lttpr_count);
+ 	if (rc) {
+-- 
+2.53.0
+

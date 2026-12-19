@@ -1,0 +1,51 @@
+From f32450593194b875e290c17004af1b2902577341 Mon Sep 17 00:00:00 2001
+From: duo2 <duo2@localhost>
+Date: Fri, 18 Dec 2026 08:09:16 -0500
+Subject: [PATCH 07/12] drm/msm/dp: retry link training a few times (docks that
+ fail the first one)
+
+---
+ drivers/gpu/drm/msm/dp/dp_display.c | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/drivers/gpu/drm/msm/dp/dp_display.c b/drivers/gpu/drm/msm/dp/dp_display.c
+index 0023f27e6..69a96703a 100644
+--- a/drivers/gpu/drm/msm/dp/dp_display.c
++++ b/drivers/gpu/drm/msm/dp/dp_display.c
+@@ -250,6 +250,9 @@ static const struct component_ops msm_dp_display_comp_ops = {
+  * as plain repeaters: with dp_lttpr_transparent=1 every LTTPR is left in transparent mode
+  * and the link is trained end to end (their caps still limit the rate and lanes).
+  */
++#define DP_LINK_TRAIN_TRIES	4
++#define DP_LINK_TRAIN_RETRY_MS	300
++
+ static bool dp_lttpr_transparent;
+ module_param(dp_lttpr_transparent, bool, 0644);
+ MODULE_PARM_DESC(dp_lttpr_transparent, "Keep DP LTTPRs in transparent mode (no per-LTTPR link training)");
+@@ -633,6 +636,7 @@ static int msm_dp_display_set_mode(struct msm_dp *msm_dp_display,
+ 
+ static int msm_dp_display_prepare_link(struct msm_dp_display_private *dp)
+ {
++	int tries;
+ 	struct msm_dp *msm_dp_display = &dp->msm_dp_display;
+ 	int rc = 0;
+ 	bool force_link_train = false;
+@@ -657,6 +661,15 @@ static int msm_dp_display_prepare_link(struct msm_dp_display_private *dp)
+ 	}
+ 
+ 	rc = msm_dp_ctrl_on_link(dp->ctrl, dp->panel);
++	/*
++	 * Some docks (retimers behind USB-C) fail the first training right after the
++	 * PHY comes up and pass a moment later: retry a few times before giving up.
++	 */
++	for (tries = 1; rc && tries < DP_LINK_TRAIN_TRIES; tries++) {
++		drm_dbg_dp(dp->drm_dev, "link training failed (rc=%d), retry %d\n", rc, tries);
++		msleep(DP_LINK_TRAIN_RETRY_MS);
++		rc = msm_dp_ctrl_on_link(dp->ctrl, dp->panel);
++	}
+ 	if (rc) {
+ 		DRM_ERROR("Failed link training (rc=%d)\n", rc);
+ 		// TODO: schedule drm_connector_set_link_status_property()
+-- 
+2.53.0
+
