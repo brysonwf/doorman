@@ -1,0 +1,67 @@
+From c5e6f0141f450b576bd00b90b02242ab5b3639d3 Mon Sep 17 00:00:00 2001
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 22:31:23 -0500
+Subject: [PATCH] drm/msm/dp: use TPS3 for channel EQ below HBR3 (dp_eq_pattern
+ to force)
+
+TPS4 is the HBR3 equalization pattern. msm used it whenever the sink supports it,
+also at HBR2; the Surface Duo 2 with an LG monitor never finished channel EQ.
+Default to TPS3 below HBR3; dp_eq_pattern=2/3/4 forces one for testing.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/gpu/drm/msm/dp/dp_ctrl.c | 24 +++++++++++++++++++++---
+ 1 file changed, 21 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm/dp/dp_ctrl.c b/drivers/gpu/drm/msm/dp/dp_ctrl.c
+index 4f2fb2737..4a50256b5 100644
+--- a/drivers/gpu/drm/msm/dp/dp_ctrl.c
++++ b/drivers/gpu/drm/msm/dp/dp_ctrl.c
+@@ -1345,6 +1345,10 @@ static int msm_dp_ctrl_set_vx_px(struct msm_dp_ctrl_private *ctrl,
+  * Extra wait after each training step (drive settings written): the Surface Duo 2 on a USB-C dock
+  * trains only with it (the steps were slowed by debug logging when it worked).
+  */
++static int dp_eq_pattern;
++module_param(dp_eq_pattern, int, 0644);
++MODULE_PARM_DESC(dp_eq_pattern, "DP channel EQ pattern: 0 = TPS3 below HBR3, TPS4 at HBR3 (default); 2/3/4 = force");
++
+ static unsigned int dp_train_step_delay_us = 2000;
+ module_param(dp_train_step_delay_us, uint, 0644);
+ MODULE_PARM_DESC(dp_train_step_delay_us, "Extra delay after each DP link training step, microseconds");
+@@ -1599,9 +1603,21 @@ static int msm_dp_ctrl_link_train_2(struct msm_dp_ctrl_private *ctrl,
+ 
+ 	*training_step = DP_TRAINING_2;
+ 
+-	if (drm_dp_tps4_supported(panel->dpcd)) {
+-		pattern = DP_TRAINING_PATTERN_4;
+-		state_ctrl_bit = 4;
++	/*
++	 * TPS4 is the HBR3 pattern; below HBR3 use TPS3 (the Surface Duo 2's LG monitor never finished channel EQ on
++	 * TPS4 at HBR2). dp_eq_pattern: 0 = this choice, 2/3/4 = force that pattern if the sink supports it (testing).
++	 */
++	if (dp_eq_pattern == 4 ||
++	    (!dp_eq_pattern && ctrl->link->link_params.rate >= 810000)) {
++		if (drm_dp_tps4_supported(panel->dpcd)) {
++			pattern = DP_TRAINING_PATTERN_4;
++			state_ctrl_bit = 4;
++			goto pattern_chosen;
++		}
++	}
++	if (dp_eq_pattern == 2) {
++		pattern = DP_TRAINING_PATTERN_2;
++		state_ctrl_bit = 2;
+ 	} else if (drm_dp_tps3_supported(panel->dpcd)) {
+ 		pattern = DP_TRAINING_PATTERN_3;
+ 		state_ctrl_bit = 3;
+@@ -1610,6 +1626,8 @@ static int msm_dp_ctrl_link_train_2(struct msm_dp_ctrl_private *ctrl,
+ 		state_ctrl_bit = 2;
+ 	}
+ 
++pattern_chosen:
++	drm_dbg_dp(ctrl->drm_dev, "channel EQ with TPS%d\n", state_ctrl_bit);
+ 	ret = msm_dp_ctrl_set_pattern_state_bit(ctrl, state_ctrl_bit);
+ 	if (ret)
+ 		return ret;
+-- 
+2.53.0
+
