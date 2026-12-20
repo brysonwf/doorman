@@ -1,0 +1,69 @@
+From 7d5ed5ef9a8bebaa311a4dacf15a6e398496d18e Mon Sep 17 00:00:00 2001
+From: root <root@downstairsHP.localdomain>
+Date: Sat, 19 Dec 2026 20:41:33 -0500
+Subject: [PATCH] media: iris: gen1: switch the encoder's bitrate boost off
+
+The firmware adds a quarter to the bitrate of a VBR stream unless told
+otherwise: 4 Mbit/s set gave 5. V4L2_CID_MPEG_VIDEO_BITRATE is the average
+the client wants, so set the boost margin to 0. Measured after it, 720p,
+H.264 and HEVC: 3, 6 and 12 Mbit/s set give 3.1, 6.2 and 12.3.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SrPAP65YDEBidfZZBN2p3E
+---
+ .../media/platform/qcom/iris/iris_hfi_gen1_command.c | 12 ++++++++++++
+ .../media/platform/qcom/iris/iris_hfi_gen1_defines.h |  1 +
+ 2 files changed, 13 insertions(+)
+
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+index b84a5153d..0ba4c27c2 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+@@ -635,6 +635,7 @@ iris_hfi_gen1_packet_session_set_property(struct hfi_session_set_property_pkt *p
+ 		break;
+ 	}
+ 	case HFI_PROPERTY_PARAM_VENC_DISABLE_RC_TIMESTAMP:
++	case HFI_PROPERTY_PARAM_VENC_BITRATE_BOOST:
+ 	case HFI_PROPERTY_CONFIG_VENC_SYNC_FRAME_SEQUENCE_HEADER: {
+ 		struct hfi_enable *en = prop_data;
+ 		u32 *in = pdata;
+@@ -859,6 +860,7 @@ static int iris_hfi_gen1_set_resolution(struct iris_inst *inst, u32 plane)
+ 		 */
+ 		if (inst->domain == ENCODER) {
+ 			struct hfi_enable no_rc_ts = { .enable = 1 };
++			u32 boost_margin = 0;
+ 
+ 			ret = hfi_gen1_set_property(inst, HFI_PROPERTY_CONFIG_VENC_BLUR_FRAME_SIZE,
+ 						    &fs, sizeof(fs));
+@@ -877,6 +879,16 @@ static int iris_hfi_gen1_set_resolution(struct iris_inst *inst, u32 plane)
+ 						    &no_rc_ts, sizeof(no_rc_ts));
+ 			if (ret)
+ 				return ret;
++
++			/*
++			 * By default the firmware adds a quarter to the
++			 * bitrate of a VBR stream. V4L2_CID_MPEG_VIDEO_BITRATE
++			 * is the average the client wants.
++			 */
++			ret = hfi_gen1_set_property(inst, HFI_PROPERTY_PARAM_VENC_BITRATE_BOOST,
++						    &boost_margin, sizeof(boost_margin));
++			if (ret)
++				return ret;
+ 		}
+ 	}
+ 	if (inst->domain == DECODER)
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h b/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
+index 704aceb0b..1f95001ae 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
+@@ -165,6 +165,7 @@
+ #define HFI_PROPERTY_CONFIG_VENC_HIER_P_ENH_LAYER		0x200600b
+ #define HFI_PROPERTY_CONFIG_VENC_BLUR_FRAME_SIZE		0x2006010
+ #define HFI_PROPERTY_PARAM_VENC_DISABLE_RC_TIMESTAMP		0x2005027
++#define HFI_PROPERTY_PARAM_VENC_BITRATE_BOOST			0x2005041
+ 
+ struct hfi_pkt_hdr {
+ 	u32 size;
+-- 
+2.53.0
+

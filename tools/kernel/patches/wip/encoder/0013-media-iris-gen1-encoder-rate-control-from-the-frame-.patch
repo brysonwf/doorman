@@ -1,0 +1,73 @@
+From c1006f5cf0ae7b42b21618461c686c2c1ea6a677 Mon Sep 17 00:00:00 2001
+From: root <root@downstairsHP.localdomain>
+Date: Sat, 19 Dec 2026 20:40:29 -0500
+Subject: [PATCH] media: iris: gen1: encoder rate control from the frame rate,
+ not the timestamps
+
+The firmware's rate control measures time from the buffers' timestamps.
+A V4L2 timestamp is the client's tag for a frame and need not be a time:
+GStreamer's encoder element counts frames in it, one second each, and a
+4 Mbit/s 720p stream came out at 76 Mbit/s (ffmpeg, which passes real
+times: 6.6). Set HFI_PROPERTY_PARAM_VENC_DISABLE_RC_TIMESTAMP, as the
+vendor driver can, so that the rate set with S_PARM is used.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SrPAP65YDEBidfZZBN2p3E
+---
+ .../platform/qcom/iris/iris_hfi_gen1_command.c   | 16 ++++++++++++++++
+ .../platform/qcom/iris/iris_hfi_gen1_defines.h   |  1 +
+ 2 files changed, 17 insertions(+)
+
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+index 1dd2fc0fb..b84a5153d 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+@@ -634,6 +634,7 @@ iris_hfi_gen1_packet_session_set_property(struct hfi_session_set_property_pkt *p
+ 		packet->shdr.hdr.size += sizeof(*pl);
+ 		break;
+ 	}
++	case HFI_PROPERTY_PARAM_VENC_DISABLE_RC_TIMESTAMP:
+ 	case HFI_PROPERTY_CONFIG_VENC_SYNC_FRAME_SEQUENCE_HEADER: {
+ 		struct hfi_enable *en = prop_data;
+ 		u32 *in = pdata;
+@@ -857,10 +858,25 @@ static int iris_hfi_gen1_set_resolution(struct iris_inst *inst, u32 plane)
+ 		 * off, as the vendor driver does when it cannot be used.
+ 		 */
+ 		if (inst->domain == ENCODER) {
++			struct hfi_enable no_rc_ts = { .enable = 1 };
++
+ 			ret = hfi_gen1_set_property(inst, HFI_PROPERTY_CONFIG_VENC_BLUR_FRAME_SIZE,
+ 						    &fs, sizeof(fs));
+ 			if (ret)
+ 				return ret;
++
++			/*
++			 * A V4L2 timestamp is the client's own tag for a
++			 * frame, not a time: GStreamer counts frames in it,
++			 * one second each, and the firmware's rate control
++			 * then spends the bits of 30 frames on every one.
++			 * The rate is what the client set with S_PARM.
++			 */
++			ret = hfi_gen1_set_property(inst,
++						    HFI_PROPERTY_PARAM_VENC_DISABLE_RC_TIMESTAMP,
++						    &no_rc_ts, sizeof(no_rc_ts));
++			if (ret)
++				return ret;
+ 		}
+ 	}
+ 	if (inst->domain == DECODER)
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h b/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
+index 4525ecb09..704aceb0b 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
+@@ -164,6 +164,7 @@
+ #define HFI_PROPERTY_CONFIG_VENC_SYNC_FRAME_SEQUENCE_HEADER	0x2006008
+ #define HFI_PROPERTY_CONFIG_VENC_HIER_P_ENH_LAYER		0x200600b
+ #define HFI_PROPERTY_CONFIG_VENC_BLUR_FRAME_SIZE		0x2006010
++#define HFI_PROPERTY_PARAM_VENC_DISABLE_RC_TIMESTAMP		0x2005027
+ 
+ struct hfi_pkt_hdr {
+ 	u32 size;
+-- 
+2.53.0
+
