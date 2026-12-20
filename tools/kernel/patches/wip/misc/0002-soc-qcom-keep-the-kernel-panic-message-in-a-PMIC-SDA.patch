@@ -1,0 +1,214 @@
+From 432e5e5f7423a86efeb08e854ea5242f79906240 Mon Sep 17 00:00:00 2001
+From: root <root@downstairsHP.localdomain>
+Date: Sun, 20 Dec 2026 09:56:20 -0500
+Subject: [PATCH 2/3] soc: qcom: keep the kernel panic message in a PMIC SDAM
+
+On some devices nothing a panic could be written to survives the reset: the
+PMIC's hard reset power cycles the RAM (no ramoops) and the firmware's
+variable store is volatile (no efi-pstore). A PMIC SDAM is battery-backed and
+the SPMI arbiter can be written with interrupts off. Store the panic string
+there from the panic notifier; at the next boot print it, show it in sysfs
+(last_panic) and clear it.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SrPAP65YDEBidfZZBN2p3E
+---
+ drivers/soc/qcom/Kconfig           |   9 ++
+ drivers/soc/qcom/Makefile          |   1 +
+ drivers/soc/qcom/sdam-panic-note.c | 158 +++++++++++++++++++++++++++++
+ 3 files changed, 168 insertions(+)
+ create mode 100755 drivers/soc/qcom/sdam-panic-note.c
+
+diff --git a/drivers/soc/qcom/Kconfig b/drivers/soc/qcom/Kconfig
+index 94592d8d4..d7ea04efa 100644
+--- a/drivers/soc/qcom/Kconfig
++++ b/drivers/soc/qcom/Kconfig
+@@ -338,3 +338,12 @@ config QCOM_UBWC_CONFIG
+ 	  (UBWC) engines across various IP blocks, which need to be initialized
+ 	  with coherent configuration data. This module functions as a single
+ 	  source of truth for that information.
++
++config QCOM_SDAM_PANIC_NOTE
++	tristate "Keep the kernel panic message in a PMIC SDAM"
++	depends on SPMI
++	help
++	  Stores the message of a kernel panic in a few battery-backed PMIC
++	  registers (an SDAM) and reports it at the next boot. For devices
++	  where nothing else a panic can be written to survives the reset:
++	  no persistent RAM and a volatile EFI variable store.
+diff --git a/drivers/soc/qcom/Makefile b/drivers/soc/qcom/Makefile
+index 7fb2aee85..d9d7fed57 100644
+--- a/drivers/soc/qcom/Makefile
++++ b/drivers/soc/qcom/Makefile
+@@ -42,3 +42,4 @@ qcom_ice-objs			+= ice.o
+ obj-$(CONFIG_QCOM_INLINE_CRYPTO_ENGINE)	+= qcom_ice.o
+ obj-$(CONFIG_QCOM_PBS) +=	qcom-pbs.o
+ obj-$(CONFIG_QCOM_UBWC_CONFIG) += ubwc_config.o
++obj-$(CONFIG_QCOM_SDAM_PANIC_NOTE) += sdam-panic-note.o
+diff --git a/drivers/soc/qcom/sdam-panic-note.c b/drivers/soc/qcom/sdam-panic-note.c
+new file mode 100755
+index 000000000..1f52e8ac8
+--- /dev/null
++++ b/drivers/soc/qcom/sdam-panic-note.c
+@@ -0,0 +1,158 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Keep the message of a kernel panic in a PMIC SDAM across the reset.
++ *
++ * Some devices lose everything a panic could be written to: RAM is power
++ * cycled by the PMIC's hard reset, and the firmware's variable store is
++ * volatile. A PMIC SDAM is a few dozen bytes of battery-backed registers that
++ * survive, and the SPMI bus can be written with interrupts off. The panic
++ * notifier stores the panic string there; the next boot prints it, shows it
++ * in sysfs (last_panic) and clears it.
++ */
++
++#include <linux/kernel.h>
++#include <linux/module.h>
++#include <linux/notifier.h>
++#include <linux/of.h>
++#include <linux/panic_notifier.h>
++#include <linux/platform_device.h>
++#include <linux/sched.h>
++#include <linux/spmi.h>
++
++/* The SDAM's own registers end at 0x4f; its data runs to 0xbf */
++#define NOTE_OFFSET		0x50
++#define NOTE_SIZE		0x70
++#define NOTE_MAGIC		0xa5
++#define NOTE_TEXT_MAX		(NOTE_SIZE - 2)
++#define SPMI_CHUNK		8
++
++struct panic_note {
++	struct spmi_device *sdev;
++	struct notifier_block nb;
++	u16 base;
++	char last[NOTE_TEXT_MAX + 1];
++};
++
++static int panic_note_write(struct panic_note *pn, const u8 *buf, size_t len)
++{
++	size_t off;
++	int ret;
++
++	for (off = 0; off < len; off += SPMI_CHUNK) {
++		ret = spmi_ext_register_writel(pn->sdev, pn->base + NOTE_OFFSET + off,
++					       buf + off, min_t(size_t, SPMI_CHUNK, len - off));
++		if (ret)
++			return ret;
++	}
++
++	return 0;
++}
++
++static int panic_note_read(struct panic_note *pn, u8 *buf, size_t len)
++{
++	size_t off;
++	int ret;
++
++	for (off = 0; off < len; off += SPMI_CHUNK) {
++		ret = spmi_ext_register_readl(pn->sdev, pn->base + NOTE_OFFSET + off,
++					      buf + off, min_t(size_t, SPMI_CHUNK, len - off));
++		if (ret)
++			return ret;
++	}
++
++	return 0;
++}
++
++static int panic_note_notify(struct notifier_block *nb, unsigned long event, void *msg)
++{
++	struct panic_note *pn = container_of(nb, struct panic_note, nb);
++	/* static: the panic may come from a stack that is already full */
++	static u8 note[NOTE_SIZE];
++	int len;
++
++	len = scnprintf(note + 2, NOTE_TEXT_MAX + 1, "%s (%s)",
++			msg ? (const char *)msg : "?", current->comm);
++	note[0] = NOTE_MAGIC;
++	note[1] = len;
++	panic_note_write(pn, note, len + 2);
++
++	return NOTIFY_DONE;
++}
++
++static ssize_t last_panic_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct panic_note *pn = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf, "%s\n", pn->last);
++}
++static DEVICE_ATTR_RO(last_panic);
++
++static struct attribute *panic_note_attrs[] = {
++	&dev_attr_last_panic.attr,
++	NULL
++};
++ATTRIBUTE_GROUPS(panic_note);
++
++static int panic_note_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	static const u8 clear[2];
++	struct panic_note *pn;
++	u8 note[NOTE_SIZE];
++	u32 base;
++	int ret;
++
++	pn = devm_kzalloc(dev, sizeof(*pn), GFP_KERNEL);
++	if (!pn)
++		return -ENOMEM;
++
++	ret = of_property_read_u32(dev->of_node, "reg", &base);
++	if (ret)
++		return dev_err_probe(dev, ret, "no reg\n");
++
++	pn->sdev = to_spmi_device(dev->parent);
++	pn->base = base;
++	platform_set_drvdata(pdev, pn);
++
++	ret = panic_note_read(pn, note, sizeof(note));
++	if (ret)
++		return dev_err_probe(dev, ret, "cannot read the SDAM\n");
++
++	if (note[0] == NOTE_MAGIC && note[1] && note[1] <= NOTE_TEXT_MAX) {
++		memcpy(pn->last, note + 2, note[1]);
++		dev_warn(dev, "the previous boot ended in a kernel panic: %s\n", pn->last);
++		panic_note_write(pn, clear, sizeof(clear));
++	}
++
++	pn->nb.notifier_call = panic_note_notify;
++	atomic_notifier_chain_register(&panic_notifier_list, &pn->nb);
++
++	return 0;
++}
++
++static void panic_note_remove(struct platform_device *pdev)
++{
++	struct panic_note *pn = platform_get_drvdata(pdev);
++
++	atomic_notifier_chain_unregister(&panic_notifier_list, &pn->nb);
++}
++
++static const struct of_device_id panic_note_of_match[] = {
++	{ .compatible = "qcom,spmi-sdam-panic-note" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, panic_note_of_match);
++
++static struct platform_driver panic_note_driver = {
++	.driver = {
++		.name = "sdam-panic-note",
++		.of_match_table = panic_note_of_match,
++		.dev_groups = panic_note_groups,
++	},
++	.probe = panic_note_probe,
++	.remove = panic_note_remove,
++};
++module_platform_driver(panic_note_driver);
++
++MODULE_DESCRIPTION("Kernel panic message kept in a PMIC SDAM");
++MODULE_LICENSE("GPL");
+-- 
+2.53.0
+

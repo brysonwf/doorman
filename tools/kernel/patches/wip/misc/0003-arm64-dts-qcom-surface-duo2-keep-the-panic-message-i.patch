@@ -1,0 +1,36 @@
+From 40f5b9d9a543f43726255f502928881e59754b9e Mon Sep 17 00:00:00 2001
+From: root <root@downstairsHP.localdomain>
+Date: Sun, 20 Dec 2026 09:56:20 -0500
+Subject: [PATCH 3/3] arm64: dts: qcom: surface-duo2: keep the panic message in
+ PMK8350 SDAM 14
+
+SDAM 14 belongs to the vendor kernel's AMOLED energy meter, which is never
+enabled here. Tested: a note written there survives a reboot, and a sysrq
+crash is reported by the next boot.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SrPAP65YDEBidfZZBN2p3E
+---
+ .../boot/dts/qcom/sm8350-microsoft-surface-duo2.dts      | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8350-microsoft-surface-duo2.dts b/arch/arm64/boot/dts/qcom/sm8350-microsoft-surface-duo2.dts
+index ba8fb1c9e..1632e1a33 100644
+--- a/arch/arm64/boot/dts/qcom/sm8350-microsoft-surface-duo2.dts
++++ b/arch/arm64/boot/dts/qcom/sm8350-microsoft-surface-duo2.dts
+@@ -1896,3 +1896,12 @@ &vamacro {
+ &wsamacro {
+ 	status = "okay";
+ };
++
++/*
++ * SDAM 14 is the stock AMOLED energy meter's and is never used here: it keeps
++ * the message of a kernel panic across the reset (RAM and the firmware's
++ * variables do not survive one on this phone).
++ */
++&pmk8350_sdam_14 {
++	compatible = "qcom,spmi-sdam-panic-note";
++};
+-- 
+2.53.0
+
