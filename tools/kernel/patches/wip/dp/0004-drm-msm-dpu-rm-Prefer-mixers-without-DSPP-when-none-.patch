@@ -1,5 +1,5 @@
 From b52d654ff0d288422807a66a462f8b97eb1daab9 Mon Sep 17 00:00:00 2001
-From: duo2 <duo2@localhost>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Thu, 17 Dec 2026 21:26:33 -0500
 Subject: [PATCH 04/12] drm/msm/dpu: rm: Prefer mixers without DSPP when none
  are needed

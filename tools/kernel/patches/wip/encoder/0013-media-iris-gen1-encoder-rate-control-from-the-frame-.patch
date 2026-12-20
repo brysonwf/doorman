@@ -1,5 +1,5 @@
 From c1006f5cf0ae7b42b21618461c686c2c1ea6a677 Mon Sep 17 00:00:00 2001
-From: root <root@downstairsHP.localdomain>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:40:29 -0500
 Subject: [PATCH] media: iris: gen1: encoder rate control from the frame rate,
  not the timestamps

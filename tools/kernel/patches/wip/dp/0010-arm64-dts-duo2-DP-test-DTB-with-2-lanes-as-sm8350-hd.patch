@@ -1,5 +1,5 @@
 From 5b0a64340ea9023e8be6cf08e0c7f6d5c2ad27ba Mon Sep 17 00:00:00 2001
-From: duo2 <duo2@localhost>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Fri, 18 Dec 2026 10:15:45 -0500
 Subject: [PATCH 10/12] arm64: dts: duo2: DP test DTB with 2 lanes (as
  sm8350-hdk)

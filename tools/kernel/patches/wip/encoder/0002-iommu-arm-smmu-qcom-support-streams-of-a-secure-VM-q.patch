@@ -1,5 +1,5 @@
 From fdaa21fe9f1ae4d5474cad60dda25b020c7b8e97 Mon Sep 17 00:00:00 2001
-From: root <root@downstairsHP.localdomain>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 16:53:19 -0500
 Subject: [PATCH 2/4] iommu/arm-smmu-qcom: support streams of a secure VM
  (qcom,iommu-vmid)

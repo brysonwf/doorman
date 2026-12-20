@@ -1,5 +1,5 @@
 From bdea1c5848cfd5d1a037454a8909cdb997ba3295 Mon Sep 17 00:00:00 2001
-From: root <root@downstairsHP.localdomain>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 15:14:54 -0500
 Subject: [PATCH] power: supply: qcom_battmgr: let the USB input current limit
  be set

@@ -1,5 +1,5 @@
 From 501d74847cc284edb3e3687221e98eec939a4220 Mon Sep 17 00:00:00 2001
-From: duo2 <duo2@localhost>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Thu, 17 Dec 2026 21:21:35 -0500
 Subject: [PATCH 03/12] arm64: dts: qcom: sm8350-microsoft-surface-duo2-dp:
  Enable the DP AUX switch (GPIO 26)

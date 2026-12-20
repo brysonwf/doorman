@@ -1,5 +1,5 @@
 From 432e5e5f7423a86efeb08e854ea5242f79906240 Mon Sep 17 00:00:00 2001
-From: root <root@downstairsHP.localdomain>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 09:56:20 -0500
 Subject: [PATCH 2/3] soc: qcom: keep the kernel panic message in a PMIC SDAM
 

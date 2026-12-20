@@ -1,5 +1,5 @@
 From 258da5fd4fe618243e8a1128499778e18146fba3 Mon Sep 17 00:00:00 2001
-From: duo2 <duo2@localhost>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Thu, 17 Dec 2026 15:38:57 -0500
 Subject: [PATCH 01/12] arm64: dts: qcom: sm8350-microsoft-surface-duo2: Add a
  DisplayPort bring-up DTB

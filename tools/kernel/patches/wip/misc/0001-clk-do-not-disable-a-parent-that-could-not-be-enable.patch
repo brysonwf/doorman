@@ -1,5 +1,5 @@
 From 1f1d43d2c60919ec546addc12a8f7af7b21631f3 Mon Sep 17 00:00:00 2001
-From: root <root@downstairsHP.localdomain>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:40:54 -0500
 Subject: [PATCH] clk: do not disable a parent that could not be enabled for a
  parent switch

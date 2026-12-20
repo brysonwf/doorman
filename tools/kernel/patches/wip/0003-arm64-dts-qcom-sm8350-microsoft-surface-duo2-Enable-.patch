@@ -1,5 +1,5 @@
 From e0311a8791ec542093636a63cf983b6bf9126a34 Mon Sep 17 00:00:00 2001
-From: duo2 <duo2@localhost>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Thu, 17 Dec 2026 15:33:34 -0500
 Subject: [PATCH 3/4] arm64: dts: qcom: sm8350-microsoft-surface-duo2: Enable
  DisplayPort over USB-C

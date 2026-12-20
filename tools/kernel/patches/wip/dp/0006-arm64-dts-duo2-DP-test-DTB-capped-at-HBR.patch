@@ -1,5 +1,5 @@
 From 7cf4d5a5c1db4b2e081e5528f33ef5131f974216 Mon Sep 17 00:00:00 2001
-From: duo2 <duo2@localhost>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Fri, 18 Dec 2026 07:42:10 -0500
 Subject: [PATCH 06/12] arm64: dts: duo2: DP test DTB capped at HBR
 

@@ -1,5 +1,5 @@
 From 3bd3ed820761a724b94a07bf270020f4b96f75c4 Mon Sep 17 00:00:00 2001
-From: root <root@downstairsHP.localdomain>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 10:52:49 -0500
 Subject: [PATCH] dt-bindings: media: i2c: add onsemi LC898129 lens controller
 

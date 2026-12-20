@@ -1,5 +1,5 @@
 From 937694e88011c929a48876fbb95e2e230807b4fc Mon Sep 17 00:00:00 2001
-From: root <root@downstairsHP.localdomain>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:51:25 -0500
 Subject: [PATCH] media: iris: fix a deadlock between core deinit and the
  interrupt thread

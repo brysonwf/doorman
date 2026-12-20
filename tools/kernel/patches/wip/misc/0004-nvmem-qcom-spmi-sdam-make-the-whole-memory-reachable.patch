@@ -1,5 +1,5 @@
 From 201327205c026cb08ddff6066253bfb4168ae2ca Mon Sep 17 00:00:00 2001
-From: root <root@downstairsHP.localdomain>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 10:56:29 -0500
 Subject: [PATCH] nvmem: qcom-spmi-sdam: make the whole memory reachable
 

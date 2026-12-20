@@ -1,5 +1,5 @@
 From 632204e5b60e3238a047bf1d300dfe63bd82c27d Mon Sep 17 00:00:00 2001
-From: duo2 <duo2@localhost>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Thu, 17 Dec 2026 13:46:36 -0500
 Subject: [PATCH] arm64: dts: qcom: sm8350-microsoft-surface-duo2: Add the NFC
  controller

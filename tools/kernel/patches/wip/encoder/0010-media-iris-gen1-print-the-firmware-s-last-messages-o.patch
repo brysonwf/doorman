@@ -1,5 +1,5 @@
 From 1f86eb7be7c6051e7958f2ca74a2535215fd43b3 Mon Sep 17 00:00:00 2001
-From: root <root@downstairsHP.localdomain>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:20:53 -0500
 Subject: [PATCH 10/10] media: iris: gen1: print the firmware's last messages
  on a watchdog

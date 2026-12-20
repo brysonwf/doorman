@@ -1,5 +1,5 @@
 From 899579e9f90e4ecf5e936cb8cda9c76ea0e7ecf5 Mon Sep 17 00:00:00 2001
-From: duo2 <duo2@localhost>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Thu, 17 Dec 2026 18:25:36 -0500
 Subject: [PATCH 02/12] soc: qcom: pmic_glink_altmode: altmode_trace option
  (debugging)

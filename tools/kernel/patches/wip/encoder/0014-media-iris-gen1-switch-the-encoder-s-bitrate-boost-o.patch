@@ -1,5 +1,5 @@
 From 7d5ed5ef9a8bebaa311a4dacf15a6e398496d18e Mon Sep 17 00:00:00 2001
-From: root <root@downstairsHP.localdomain>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:41:33 -0500
 Subject: [PATCH] media: iris: gen1: switch the encoder's bitrate boost off
 

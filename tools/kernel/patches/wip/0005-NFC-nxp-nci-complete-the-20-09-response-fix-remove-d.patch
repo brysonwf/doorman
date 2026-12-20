@@ -1,5 +1,5 @@
 From f1c4b772e8ded283fbea36dfb27e8af652dbaa81 Mon Sep 17 00:00:00 2001
-From: root <root@downstairsHP.localdomain>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 12:02:16 -0500
 Subject: [PATCH] NFC: nxp-nci: complete the 20 09 response; fix remove
  deadlock

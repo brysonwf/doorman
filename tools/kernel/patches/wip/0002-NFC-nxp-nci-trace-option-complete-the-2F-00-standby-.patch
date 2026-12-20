@@ -1,5 +1,5 @@
 From 10ec26908aa44b2bd06134778ffc3fb79d0edf72 Mon Sep 17 00:00:00 2001
-From: duo2 <duo2@localhost>
+From: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Date: Thu, 17 Dec 2026 14:44:03 -0500
 Subject: [PATCH 2/4] NFC: nxp-nci: trace option; complete the 2F 00 (standby)
  response
