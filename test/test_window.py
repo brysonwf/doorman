@@ -163,6 +163,19 @@ class WindowTest(unittest.TestCase):
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
             self.assertGreater(os.path.getsize(png), 10000)
 
+    def test_the_window_moves_to_the_screen_in_use(self):
+        d = tempfile.mkdtemp()
+        conf = os.path.join(d, "doorman.conf")
+        with open(conf, "w") as f:
+            f.write(f"[doorman]\nmessages = {d}\n")
+        with open(os.path.join(HERE, "two-screens.sh")) as f:
+            script = f.read()
+        env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")} | {"XDG_RUNTIME_DIR": d}
+        out = subprocess.run(["dbus-run-session", "sh", "-c", script, "sh", os.path.join(HERE, "..", "doorman-window"), conf],
+                             env=env, capture_output=True, text=True, timeout=60).stdout.split()
+        said = [w for w in out if w.split(":")[0] in ("first", "second", "again")]
+        self.assertEqual(said, ["first:gone", "second:there", "again:joined"])
+
 
 if __name__ == "__main__":
     unittest.main()

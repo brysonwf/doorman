@@ -11,7 +11,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
-from doormanlib import callbar, chatview, contacts, history, mms, phone, settings, sidebar, splash, talkback, texts
+from doormanlib import callbar, chatview, contacts, history, mms, onescreen, phone, settings, sidebar, splash, talkback, texts
 from doormanlib.ask import ask
 from doormanlib.config import load_config, DEFAULT_PATH
 from doormanlib.status import STATUS
@@ -294,6 +294,7 @@ def main():
             GLib.timeout_add(2600, lambda: app.quit() if splash.save_png(win, a.screenshot) else True)   # after the splash
         return 0
     app.connect("command-line", activate)
+    if not a.settings: onescreen.take_over(app)
     return app.run([sys.argv[0], *words])
 
 
