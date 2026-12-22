@@ -4,7 +4,17 @@ Name=Doorman
 Comment=Calls, texts and voicemail in one place
 Exec=doorman-window %u
 MimeType=x-scheme-handler/tel;x-scheme-handler/sms;
-Icon=call-start
+Icon=app.doorman
+StartupWMClass=app.doorman.Window
+Actions=keypad;contacts;
 Categories=Telephony;
 Keywords=phone;calls;dial;texts;messages;sms;mms;voicemail;answering machine;doorman;
 X-Purism-FormFactor=Workstation;Mobile;
+
+[Desktop Action keypad]
+Name=Keypad
+Exec=doorman-window --show keypad
+
+[Desktop Action contacts]
+Name=Contacts
+Exec=doorman-window --show contacts

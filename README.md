@@ -125,3 +125,10 @@ Sources: FOSDEM 2026 "Mainline kernel for Fairphones" (Luca Weiss), LINMOB weekl
 
 ## License
 GPL-2.0, like Hingeboard.
+
+## Phone and desktop
+
+The window follows its width. Narrow (a phone): one screen at a time, with Messages, Contacts and Keypad as tabs at the
+bottom, and no window buttons on a phone-sized display. Wide (a monitor): the list on the left, the conversation on the
+right, and two buttons at the top for contacts and keypad. `tools/window-demo.sh OUT.png idle --size 538x709` draws the
+phone look with sample data.

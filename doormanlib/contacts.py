@@ -16,9 +16,15 @@ class Contacts:
         try:
             self.read = os.stat(self.path).st_mtime_ns
             with open(self.path, encoding="utf-8") as f:
-                self.people = json.load(f)
+                kept = json.load(f)
         except (OSError, ValueError):
-            self.people = {}
+            kept = {}
+        self.people = {}
+        for number, entry in kept.items():                     # the same number written two ways is one person
+            known = self.people.setdefault(pretty(number), {})
+            known.update(entry)
+            if known.get("name"):
+                known.pop("auto", None)
 
     def fresh(self, number):
         """The name, also when another program (the window) changed the file."""

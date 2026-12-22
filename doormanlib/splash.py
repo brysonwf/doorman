@@ -49,3 +49,14 @@ def wrap(content, name):
     box.add_controller(tap)
     GLib.timeout_add(SHOW_MS, fade)
     return overlay
+
+
+def save_png(widget, path):
+    paintable = Gtk.WidgetPaintable.new(widget)
+    snap = Gtk.Snapshot()
+    paintable.snapshot(snap, widget.get_width(), widget.get_height())
+    node = snap.to_node()
+    if node is None:                                          # not drawn yet
+        return False
+    widget.get_native().get_renderer().render_texture(node, None).save_to_png(path)
+    return True

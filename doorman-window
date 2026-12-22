@@ -3,7 +3,8 @@
 (Bryson 2026-12-17: "It should be a GUI button", "should kind of look like this chat"). Reads calls.log and
 doorman-call.json; Pick up does what `doorman --take` does.
 
-Usage: doorman-window [tel:NUMBER | sms:NUMBER] [--dial NUMBER] [--settings] [--config FILE] [--screenshot PNG]   (--screenshot: save the window after 2 s and quit; tests)"""
+Usage: doorman-window [tel:NUMBER | sms:NUMBER] [--dial NUMBER] [--settings] [--show messages|contacts|keypad]
+       [--config FILE] [--screenshot PNG [--size WxH]]   (--screenshot: save the window after 2 s and quit; tests)"""
 import argparse, os, sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import gi
@@ -11,6 +12,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
 from doormanlib import callbar, chatview, contacts, history, mms, phone, settings, sidebar, splash, talkback, texts
+from doormanlib.ask import ask
 from doormanlib.config import load_config, DEFAULT_PATH
 from doormanlib.status import STATUS
 
@@ -20,7 +22,7 @@ TAKE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "doorman-take")
 class Window(Adw.ApplicationWindow):
     def __init__(self, app, messages, conf):
         super().__init__(application=app, title="Doorman", default_width=820, default_height=620)
-        self.set_size_request(340, 300)
+        self.set_size_request(320, 300)
         self.messages, self.conf, self.seen, self.number, self.talks = messages, conf, None, None, []
         self.people = contacts.Contacts(os.path.join(os.path.dirname(conf), "contacts.json"))
         chatview.load_css()
@@ -53,22 +55,40 @@ class Window(Adw.ApplicationWindow):
         talk.header.pack_end(self.dial)
         gear = Gtk.Button(icon_name="emblem-system-symbolic", tooltip_text="Settings")
         gear.connect("clicked", lambda _b: settings.dialog(self, self.conf))
-        self.side = sidebar.Sidebar(self.people, self.open)
-        left = self.pane(Adw.WindowTitle(title="Messages"), self.side, gear)
-        new = Gtk.Button(icon_name="document-new-symbolic", tooltip_text="New message or call")
+        self.side = sidebar.Sidebar(self.people, self.open, lambda n: self.asked([f"dial:{n}"]), self.start)
+        name = Adw.WindowTitle(title="Messages")
+        self.side.pages.connect("notify::visible-child-name", lambda pages, _p: name.set_title(
+            pages.get_page(pages.get_visible_child()).get_title()))
+        left = self.pane(name, self.side, gear)
+        new = Gtk.Button(icon_name="mail-message-new-symbolic", tooltip_text="New message")
         new.connect("clicked", self.new)
         left.header.pack_start(new)
+        for button in self.side.buttons:
+            left.header.pack_end(button)
         self.split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(child=left, title="Doorman"),
                                              content=Adw.NavigationPage(child=talk, title="Conversation"),
-                                             min_sidebar_width=250, max_sidebar_width=320)
+                                             min_sidebar_width=300, max_sidebar_width=340)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 600sp"))      # a phone: one at a time
         narrow.add_setter(self.split, "collapsed", True)
         self.add_breakpoint(narrow)
+        self.split.connect("notify::collapsed", lambda *_: self.fit((left.header, talk.header)))
         self.toasts = Adw.ToastOverlay(child=self.split)
         self.set_content(splash.wrap(self.toasts, "Doorman"))
         self.refresh()
-        self.set_focus(self.entry)
+        if not self.split.get_collapsed():
+            self.set_focus(self.entry)
         GLib.timeout_add(500, self.refresh)
+
+    def fit(self, headers):
+        """One screen at a time. On a phone's own screen the window buttons go too: the phone closes and switches apps."""
+        single = self.split.get_collapsed()
+        self.side.set_single(single)
+        monitor = self.get_display().get_monitor_at_surface(self.get_surface()) if self.get_surface() else None
+        phone = single and monitor is not None and monitor.get_geometry().width <= 700
+        for header in headers:
+            header.set_show_end_title_buttons(not phone)
+        if single:
+            self.set_focus(None)                      # or the keyboard would come up over the list
 
     @staticmethod
     def pane(title, content, button):
@@ -201,8 +221,7 @@ class Window(Adw.ApplicationWindow):
         Gtk.FileDialog(title="Send a picture", default_filter=kinds).open(self, None, chosen)
 
     def new(self, _button):
-        """A number to write to or call: typed, or on the keys."""
-        self.ask("New message or call", "Type a number", "Number", "", self.start, keys=True)
+        ask(self, "New message", "To this number:", "Number", "", self.start)
 
     def start(self, number):
         if any(ch.isdigit() for ch in number):
@@ -212,6 +231,10 @@ class Window(Adw.ApplicationWindow):
     def asked(self, words):
         """tel:, sms: and --dial, from other programs. A link only fills the number in; --dial is the owner's own."""
         for kind, _colon, number in (w.partition(":") for w in words):
+            if kind == "show":
+                self.side.pages.set_visible_child_name(number)
+                self.split.set_show_content(False)
+                continue
             number = history.pretty(texts.dialable(number.split("?")[0]))
             if any(ch.isdigit() for ch in number):
                 self.open(number)
@@ -229,23 +252,7 @@ class Window(Adw.ApplicationWindow):
             self.toasts.add_toast(Adw.Toast(title="Unblocked" if blocked else "Blocked: calls are turned away, texts stay quiet"))
             self.draw()
         known = self.people.name(self.number) if self.people.named(self.number) else ""
-        self.ask("Name this contact", self.number, "Name", known, named, also=("Unblock" if blocked else "Block", block))
-
-    def ask(self, title, body, hint, text, then, keys=False, also=None):
-        entry = Gtk.Entry(text=text, activates_default=True, placeholder_text=hint)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.append(entry)
-        if keys:
-            box.append(callbar.keypad(lambda k: entry.set_text(entry.get_text() + k)))
-        ask = Adw.AlertDialog(heading=title, body=body, extra_child=box, default_response="ok", close_response="cancel")
-        ask.add_response("cancel", "Cancel")
-        if also:
-            ask.add_response("also", also[0])
-            ask.set_response_appearance("also", Adw.ResponseAppearance.DESTRUCTIVE)
-        ask.add_response("ok", "OK")
-        ask.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
-        ask.connect("response", lambda _d, answer: then(entry.get_text()) if answer == "ok" else also[1]() if answer == "also" else None)
-        ask.present(self)
+        ask(self, "Name this contact", self.number, "Name", known, named, also=("Unblock" if blocked else "Block", block))
 
     def to_bottom(self):
         adj = self.scroll.get_vadjustment()
@@ -258,21 +265,12 @@ class Window(Adw.ApplicationWindow):
         self.refresh()
 
 
-def save_png(widget, path):
-    paintable = Gtk.WidgetPaintable.new(widget)
-    snap = Gtk.Snapshot()
-    paintable.snapshot(snap, widget.get_width(), widget.get_height())
-    node = snap.to_node()
-    if node is None:                                          # not drawn yet
-        return False
-    widget.get_native().get_renderer().render_texture(node, None).save_to_png(path)
-    return True
-
-
 def main():
     ap = argparse.ArgumentParser(description="Doorman's window: calls as a chat, with a Pick up button")
     ap.add_argument("--config", default=DEFAULT_PATH)
     ap.add_argument("--screenshot", help="save the window to this PNG after 2 s, then quit (tests)")
+    ap.add_argument("--size", metavar="WxH", help="the window's size (tests)")
+    ap.add_argument("--show", choices=("messages", "contacts", "keypad"), help="open on this page")
     ap.add_argument("--settings", action="store_true", help="only the settings (the control center opens this)")
     ap.add_argument("--dial", metavar="NUMBER", help="call this number")
     ap.add_argument("links", nargs="*", help="tel:NUMBER or sms:NUMBER")
@@ -280,7 +278,7 @@ def main():
     messages = os.path.expanduser(load_config(a.config)["messages"])
     app = Adw.Application(application_id="app.doorman.Settings" if a.settings else "app.doorman.Window",
                           flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
-    words = a.links + ([f"dial:{a.dial}"] if a.dial else [])
+    words = a.links + ([f"dial:{a.dial}"] if a.dial else []) + ([f"show:{a.show}"] if a.show else [])
 
     def activate(app, line):
         asked = [w for w in line.get_arguments()[1:] if ":" in w]
@@ -288,10 +286,12 @@ def main():
             win = settings.window(app, a.config)
         else:
             win = app.get_active_window() or Window(app, messages, a.config)
+            if a.size:
+                win.set_default_size(*map(int, a.size.split("x")))
             win.present()
             win.asked(asked)
         if a.screenshot:
-            GLib.timeout_add(2600, lambda: app.quit() if save_png(win, a.screenshot) else True)   # after the splash
+            GLib.timeout_add(2600, lambda: app.quit() if splash.save_png(win, a.screenshot) else True)   # after the splash
         return 0
     app.connect("command-line", activate)
     return app.run([sys.argv[0], *words])

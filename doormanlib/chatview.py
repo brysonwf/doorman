@@ -16,6 +16,9 @@ CSS = b"""
 .picture { border-radius: 18px; }
 .sent { font-size: 0.78em; font-weight: 600; opacity: 0.55; margin: 0 16px 8px 0; }
 .threads row { border-radius: 10px; }
+.dialed { font-size: 2em; font-weight: 300; }
+.dialpad .key { min-width: 76px; min-height: 76px; font-size: 1.6em; }
+.dialpad .key.pickup { background: #34c759; color: white; }
 .threads .preview { font-size: 0.9em; opacity: 0.6; }
 .threads .when { font-size: 0.82em; opacity: 0.55; }
 .threads row:selected { background: #0a84ff; color: white; }

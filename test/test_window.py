@@ -98,6 +98,12 @@ class ContactsTest(unittest.TestCase):
         self.assertFalse(c.named("(555) 555-0142"))
 
 
+    def test_one_number_written_two_ways_is_one_person(self):
+        path = os.path.join(tempfile.mkdtemp(), "contacts.json")
+        with open(path, "w") as f:
+            f.write('{"(555) 555-0142": {"name": "Marina"}, "15555550142": {"auto": true, "blocked": true}, "5550": {"auto": true}}')
+        self.assertEqual(contacts.Contacts(path).people, {"(555) 555-0142": {"name": "Marina", "blocked": True}, "5550": {"auto": True}})
+
     def test_import_block_and_me(self):
         c = contacts.Contacts(os.path.join(tempfile.mkdtemp(), "contacts.json"))
         c.block("(555) 555-0111", True)
@@ -148,10 +154,12 @@ class GtkPartsTest(unittest.TestCase):
 @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run, GTK 4 and libadwaita")
 class WindowTest(unittest.TestCase):
     def test_window_draws_live_and_idle(self):
-        for mode in ("live", "idle", "settings"):
+        phone = ["--size", "538x709"]
+        for mode, *more in (["live"], ["idle"], ["settings"], ["idle", *phone], ["idle", *phone, "--show", "contacts"],
+                            ["idle", *phone, "--show", "keypad"]):
             png = os.path.join(tempfile.mkdtemp(), f"{mode}.png")
             env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-            subprocess.run(["sh", os.path.join(HERE, "..", "tools", "window-demo.sh"), png, mode], env=env,
+            subprocess.run(["sh", os.path.join(HERE, "..", "tools", "window-demo.sh"), png, mode, *more], env=env,
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
             self.assertGreater(os.path.getsize(png), 10000)
 
