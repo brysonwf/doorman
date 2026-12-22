@@ -13,7 +13,7 @@ import gi
 from gi.repository import Gio, GLib
 from doormanlib.screener import Screener, TAKE
 from doormanlib.util import log
-from doormanlib import texts
+from doormanlib import sim, texts
 from doormanlib.config import load_config, write, DEFAULT_PATH
 
 def main():
@@ -40,6 +40,7 @@ def main():
             bus = Gio.bus_get_sync(Gio.BusType.SESSION if a.session_bus else Gio.BusType.SYSTEM, None)
             ModemLine(screener, cfg, bus)
             texts.Watcher(bus, screener.messages)
+            watching = sim.Desktop(bus)  # noqa: F841  (kept as long as Doorman runs)
         elif name == "sip":
             from doormanlib.sip import SipLine
             SipLine(screener, cfg)
