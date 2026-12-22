@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Doorman
+Comment=Call screening: who rings through, and what Doorman tells you
+Exec=doorman-window --settings
+Icon=call-start
+Categories=GTK;Settings;X-MATE-PersonalSettings;X-GNOME-PersonalSettings;
+Keywords=calls;phone;voicemail;screening;

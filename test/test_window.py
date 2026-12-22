@@ -5,7 +5,7 @@ import os, shutil, subprocess, sys, tempfile, unittest
 from datetime import datetime, timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from doormanlib import history
+from doormanlib import contacts, history
 
 
 class HistoryTest(unittest.TestCase):
@@ -40,6 +40,16 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(past[2]["items"], [("you", "Got it, thanks")])
         shutil.rmtree(d)
 
+    def test_the_carriers_machine_messages_stay_hidden(self):
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "texts.log"), "w") as f:
+            f.write("2026-12-17 08:00:00\tin\t555\t//VVM:STATUS:st=N;pw=x\n2026-12-17 09:00:00\tin\t555\tHello\n")
+        self.assertEqual([e["items"] for e in history.past(d)], [[("them", "Hello")]])
+        shutil.rmtree(d)
+
+    def test_a_silent_message(self):
+        self.assertEqual(history.items("left a message (4 s)", "[BLANK_AUDIO]"), [("them", "Voice message, 4 s (no text)")])
+
     def test_day_labels(self):
         today = datetime(2026, 12, 17).date()
         self.assertEqual(history.day_label(datetime(2026, 12, 17, 8), today), "Today")
@@ -51,10 +61,56 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(history.now("/nonexistent/doorman-call.json"), [])
 
 
+class ContactsTest(unittest.TestCase):
+    def test_threads_newest_first(self):
+        at = datetime(2026, 12, 17, 8)
+        rows = [("a", 0), ("b", 1), ("c", 1), ("a", 2)]
+        out = contacts.threads([{"number": n, "when": at + timedelta(hours=h), "items": [("them", n)]} for n, h in rows])
+        self.assertEqual((out[0][0], len(out[0][1]), {n for n, _ in out}), ("a", 2, {"a", "b", "c"}))
+
+    def test_added_by_itself_or_named(self):
+        path = os.path.join(tempfile.mkdtemp(), "sub", "contacts.json")
+        c = contacts.Contacts(path)
+        c.seen(["(555) 555-0142", "unknown", "127", "(555) 555-0111", "(555) 555-0142"])
+        self.assertEqual(set(c.people), {"(555) 555-0142", "(555) 555-0111"})
+        c.rename("(555) 555-0142", "  The   Marina ")
+        c = contacts.Contacts(path)                                       # as after a restart
+        c.seen(["(555) 555-0142"])
+        self.assertEqual((c.name("(555) 555-0142"), c.named("(555) 555-0142")), ("The Marina", True))
+        self.assertFalse(c.named("(555) 555-0111"))
+        self.assertEqual(c.listed(), ["(555) 555-0142", "(555) 555-0111"])
+        c.rename("(555) 555-0142", "")
+        self.assertFalse(c.named("(555) 555-0142"))
+
+
+@unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run, GTK 4 and libadwaita")
+class GtkPartsTest(unittest.TestCase):
+    def test_one_setting_changes_the_rest_stays(self):
+        import gi
+        gi.require_version("Adw", "1")
+        from doormanlib import config, settings
+        path = os.path.join(tempfile.mkdtemp(), "doorman.conf")
+        with open(path, "w") as f:
+            f.write("# mine\n[doorman]\nlines = sip\nring_seconds = 9\n")
+        settings.write(path, "ring_seconds", 30)
+        settings.write(path, "notify", "")
+        cfg = config.load_config(path)
+        self.assertEqual((cfg["ring_seconds"], cfg["lines"], cfg["notify"]), ("30", "sip", ""))
+        settings.write(path, "notify", None)
+        self.assertIn("notify-send", config.load_config(path)["notify"])
+        with open(path) as f:
+            self.assertTrue(f.read().startswith("# mine"))
+
+    def test_dialable(self):
+        from doormanlib import texts
+        self.assertEqual([texts.dialable(n) for n in ("(555) 555-0142", "+445555550142", "127")],
+                         ["+15555550142", "+445555550142", "127"])
+
+
 @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run, GTK 4 and libadwaita")
 class WindowTest(unittest.TestCase):
     def test_window_draws_live_and_idle(self):
-        for mode in ("live", "idle"):
+        for mode in ("live", "idle", "settings"):
             png = os.path.join(tempfile.mkdtemp(), f"{mode}.png")
             env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
             subprocess.run(["sh", os.path.join(HERE, "..", "tools", "window-demo.sh"), png, mode], env=env,

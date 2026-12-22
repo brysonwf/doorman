@@ -1,21 +1,29 @@
-"""The chat look of doorman-window (Bryson 2026-12-17: "should kind of look like this chat"): the caller's words in
-bubbles on the left, what you did on the right, small grey notes between, a day header, newest at the bottom."""
+"""The conversation in doorman-window, in the manner of a phone's messages: theirs grey on the left, yours blue on the
+right, a run of bubbles with one tail, the time in the middle after a pause, small grey notes between."""
 import time
+from datetime import timedelta
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Gdk
+from gi.repository import Gdk, Gtk
 from . import history
 
 CSS = b"""
-.bubble { padding: 9px 14px; border-radius: 18px; background: alpha(currentColor, 0.09); }
-.bubble.you { background: @accent_bg_color; color: @accent_fg_color; }
-.bubble.live { background: alpha(@success_color, 0.18); }
-.who { font-size: 0.85em; opacity: 0.7; margin: 8px 12px 2px 12px; }
-.note { font-size: 0.85em; opacity: 0.6; margin: 6px 0; }
-.day { font-size: 0.8em; font-weight: bold; opacity: 0.55; margin: 14px 0 4px 0; }
-.pickup { background: #26a269; color: white; font-weight: bold; min-height: 52px; font-size: 1.15em; }
-.pickup:hover { background: #2ec27e; }
+.bubble { padding: 8px 13px; border-radius: 19px; background: #e9e9eb; color: black; font-size: 1.08em; }
+.bubble.dark { background: #3b3b3d; color: white; }
+.bubble.you { background: #0a84ff; color: white; }
+.bubble.last { border-bottom-left-radius: 5px; }
+.bubble.you.last { border-bottom-left-radius: 19px; border-bottom-right-radius: 5px; }
+.bubble.live { background: #30b158; color: white; }
+.note { font-size: 0.82em; opacity: 0.6; margin: 6px 0; }
+.stamp { font-size: 0.8em; opacity: 0.6; margin: 16px 0 6px 0; }
+.pickup { background: #30b158; color: white; font-weight: bold; min-height: 52px; font-size: 1.15em; }
+.pickup:hover { background: #3cc766; }
+.compose { border-radius: 19px; padding: 2px 6px 2px 14px; min-height: 36px; background: transparent;
+           border: 1px solid alpha(currentColor, 0.25); }
+.send { background: #0a84ff; color: white; min-width: 30px; min-height: 30px; padding: 0; }
+.send:disabled { background: alpha(currentColor, 0.2); }
 """
+PAUSE = timedelta(hours=1)                               # a new time stamp after this long
 
 
 def load_css():
@@ -24,67 +32,42 @@ def load_css():
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
 
-def label(text, *classes, xalign=0.0, markup=False):
-    w = Gtk.Label(xalign=xalign, wrap=True, selectable=False)
+def label(text, *classes, xalign=0.5):
+    w = Gtk.Label(label=text, xalign=xalign, wrap=True, css_classes=list(classes))
     w.set_wrap_mode(2)                                   # word, then char
-    (w.set_markup if markup else w.set_text)(text)
-    for c in classes:
-        w.add_css_class(c)
     return w
 
 
-def bubble(text, side, live=False):
-    b = label(text, "bubble", *(["you"] if side == "you" else []), *(["live"] if live else []))
+def bubble(text, side, last=True, live=False, dark=False):
+    kinds = [name for name, on in (("you", side == "you"), ("last", last), ("live", live), ("dark", dark)) if on]
+    b = label(text, "bubble", *kinds, xalign=0.0)
+    b.set_selectable(True)
+    b.set_can_focus(False)
     b.set_halign(Gtk.Align.END if side == "you" else Gtk.Align.START)
-    b.set_margin_start(60 if side == "you" else 8)
-    b.set_margin_end(8 if side == "you" else 60)
+    b.set_margin_start(90 if side == "you" else 14)
+    b.set_margin_end(14 if side == "you" else 90)
+    b.set_margin_bottom(8 if last else 0)
     return b
 
 
-def who(number, when_text, side="them"):
-    w = label(f"<b>{_esc(number)}</b>  {when_text}", "who", markup=True,
-              xalign=1.0 if side == "you" else 0.0)
-    return w
-
-
-def _esc(s):
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def fill(box, calls, current):
-    """Rebuilds the chat: past calls, then the call happening now."""
+def fill(box, calls, current, dark=False):
+    """Rebuilds one conversation: its past calls and texts, then the call happening now."""
     while (child := box.get_first_child()):
         box.remove(child)
     if not calls and not current:
-        box.append(label("No calls or texts yet. When someone calls, Doorman answers and you'll see what they say here.",
-                         "note", xalign=0.5))
-    day = None
-    for c in calls:
-        d = history.day_label(c["when"])
-        if d != day:
-            box.append(label(d, "day", xalign=0.5))
-            day = d
-        when = history.clock(c["when"]) + (" · text" if c.get("kind") == "text" else "")
-        add_call(box, c["number"], when, c["items"])
-    for c in current:
-        if day != "Today":
-            box.append(label("Today", "day", xalign=0.5))
-            day = "Today"
-        heard = c.get("heard") or "..."
-        box.append(who(history.pretty(c["number"]), f"now · {history.STAGES.get(c['stage'], c['stage'])}"))
-        box.append(bubble(heard, "them", live=True))
-
-
-def add_call(box, number, when_text, items):
-    shown_who = False
-    for side, text in items:
+        box.append(label("No messages yet", "note"))
+    rows = [(c["when"], side, text) for c in calls for side, text in c["items"]]
+    for i, (when, side, text) in enumerate(rows):
+        if not i or when - rows[i - 1][0] > PAUSE or when.date() != rows[i - 1][0].date():
+            box.append(label(f"{history.day_label(when)} {history.clock(when)}", "stamp"))
         if side == "note":
-            box.append(label(f"{_esc(number)} · {_esc(text)} · {when_text}", "note", xalign=0.5, markup=True))
+            box.append(label(text, "note"))
             continue
-        if not shown_who and (side == "them" or len(items) == 1):         # your own text: its number + time too
-            box.append(who(number, when_text, side))
-            shown_who = True
-        box.append(bubble(text, side))
+        after = rows[i + 1] if i + 1 < len(rows) else None
+        box.append(bubble(text, side, not after or after[1] != side or after[0] - when > PAUSE, dark=dark))
+    for c in current:
+        box.append(label(history.STAGES.get(c["stage"], c["stage"]), "stamp"))
+        box.append(bubble(c.get("heard") or "...", "them", live=True))
 
 
 def since_text(since):

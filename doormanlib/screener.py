@@ -47,6 +47,8 @@ class Screener:
         c["line"].play(cid, self.sound(name), done)
 
     def notify(self, text):
+        if not self.cfg["notify"].strip():
+            return                                    # turned off in the settings
         try:
             subprocess.Popen(command(self.cfg["notify"], text=text))
         except OSError as e:

@@ -66,7 +66,8 @@ class Live:
         c["heard"] = text
         with open(LIVE_TEXT, "w") as f:
             f.write(f"{c['number']}: {text}\n")
-        subprocess.Popen(command(self.cfg["live_notify"], number=c["number"], text=text), stdin=subprocess.DEVNULL)
+        if self.cfg["live_notify"].strip():
+            subprocess.Popen(command(self.cfg["live_notify"], number=c["number"], text=text), stdin=subprocess.DEVNULL)
 
     @staticmethod
     def stop(c):

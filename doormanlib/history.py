@@ -16,7 +16,7 @@ def past(messages, limit=200):
         with open(os.path.join(messages, "calls.log"), encoding="utf-8", errors="replace") as f:
             rows = f.read().splitlines()[-limit:]
     except OSError:
-        return []
+        rows = []                                      # no calls yet: there may be texts
     out = []
     for row in rows:
         parts = row.split("\t") + [""] * 5
@@ -43,6 +43,8 @@ def texts(messages, limit=200):
             when = datetime.strptime(parts[0], "%Y-%m-%d %H:%M:%S")
         except ValueError:
             continue
+        if parts[3].lstrip().startswith("//VVM:"):          # the carrier's, to a voicemail program (texts.is_machine)
+            continue
         out.append({"when": when, "number": pretty(parts[2]), "kind": "text",
                     "items": [("you" if parts[1] == "out" else "them", parts[3])]})
     return out
@@ -53,6 +55,7 @@ def items(outcome, detail):
     outcome = outcome.removesuffix(" (pressed 1)")
     said = [("them", "Pressed 1")] if pressed else []
     m = re.match(r"left a message \((\d+) s\)", outcome)
+    detail = " ".join(detail.replace("[BLANK_AUDIO]", "").split())     # whisper's word for silence
     if m:
         if detail and not detail.endswith(".wav"):
             return said + [("them", detail)]
