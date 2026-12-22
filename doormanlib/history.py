@@ -66,6 +66,9 @@ def items(outcome, detail):
     if m:
         length = m.group(1) and int(m.group(1))
         return [("you", f"You called, {length // 60}:{length % 60:02d}" if m.group(1) else "You called, no answer")]
+    m = re.match(r"you answered \((\d+) s\)", outcome)
+    if m:
+        return [("note", f"Call, {int(m.group(1)) // 60}:{int(m.group(1)) % 60:02d}")]
     short = outcome.split(" (")[0]                     # "not answered (picked up on the phone, ...)" -> "not answered"
     return said + [("note", short[:1].upper() + short[1:])]
 

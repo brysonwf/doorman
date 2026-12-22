@@ -19,6 +19,8 @@ class HistoryTest(unittest.TestCase):
 
     def test_calls_you_made(self):
         self.assertEqual(history.items("you called (75 s)", ""), [("you", "You called, 1:15")])
+        self.assertEqual(history.items("you answered (61 s)", ""), [("note", "Call, 1:01")])
+        self.assertEqual(history.items("missed call", ""), [("note", "Missed call")])
         self.assertEqual(history.items("you called, no answer", ""), [("you", "You called, no answer")])
 
     def test_past_reads_the_log_newest_last(self):
@@ -90,17 +92,15 @@ class ContactsTest(unittest.TestCase):
 @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run, GTK 4 and libadwaita")
 class GtkPartsTest(unittest.TestCase):
     def test_one_setting_changes_the_rest_stays(self):
-        import gi
-        gi.require_version("Adw", "1")
-        from doormanlib import config, settings
+        from doormanlib import config
         path = os.path.join(tempfile.mkdtemp(), "doorman.conf")
         with open(path, "w") as f:
             f.write("# mine\n[doorman]\nlines = sip\nring_seconds = 9\n")
-        settings.write(path, "ring_seconds", 30)
-        settings.write(path, "notify", "")
+        config.write(path, "ring_seconds", 30)
+        config.write(path, "notify", "")
         cfg = config.load_config(path)
         self.assertEqual((cfg["ring_seconds"], cfg["lines"], cfg["notify"]), ("30", "sip", ""))
-        settings.write(path, "notify", None)
+        config.write(path, "notify", None)
         self.assertIn("notify-send", config.load_config(path)["notify"])
         with open(path) as f:
             self.assertTrue(f.read().startswith("# mine"))

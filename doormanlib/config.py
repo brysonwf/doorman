@@ -1,10 +1,12 @@
 """Doorman's settings: built-in defaults, then /etc/doorman/doorman.conf (a phone's package), then the user's file.
 Shared by doorman and doorman-window."""
-import configparser, os
+import configparser, os, re
 
 SOUNDS = "~/.local/share/doorman"
 DEFAULTS = {
     "lines": "modem",               # modem, sip (comma list)
+    "screen": "yes",                # no: calls just ring, Doorman only shows them and writes them down
+    "open": "systemd-run --user --quiet --collect doorman-window",   # when it is your turn: the window with the buttons
     "answer_seconds": "1", "wait_seconds": "6", "ring_seconds": "25", "max_message_seconds": "120",
     "greeting": SOUNDS + "/greeting.wav", "ringing": SOUNDS + "/ringing.wav",
     "sorry": SOUNDS + "/sorry.wav", "beep": SOUNDS + "/beep.wav",
@@ -40,3 +42,21 @@ def load_config(path):
         if not os.path.exists(os.path.expanduser(cfg[name])) and os.path.exists(shipped):
             cfg[name] = shipped
     return cfg
+
+
+def write(path, key, value):
+    """One setting into the owner's file; its other lines and comments stay as they are. None: back to the default."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        lines = []
+    lines = [row for row in lines if not re.match(rf"\s*{re.escape(key)}\s*[=:]", row)]
+    if "[doorman]" not in [row.strip() for row in lines]:
+        lines.append("[doorman]")
+    if value is not None:
+        at = [row.strip() for row in lines].index("[doorman]") + 1
+        lines.insert(at, f"{key} = {value}")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")

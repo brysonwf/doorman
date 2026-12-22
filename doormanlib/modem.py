@@ -46,6 +46,8 @@ class ModemLine:
         state = params.unpack()[1]
         if state == ACTIVE and path in self.mine:
             self.mine[path]["since"] = time.time()
+        if state == ACTIVE:
+            self.s.talking(path)
         if state == TERMINATED:
             c = self.mine.pop(path, None)
             if c:

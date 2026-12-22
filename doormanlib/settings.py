@@ -1,30 +1,12 @@
 """Doorman's settings: the gear in its window, and "Doorman" in the desktop's control center (doorman-window --settings)."""
-import os, re, subprocess
+import subprocess
 from gi.repository import Adw
-from .config import load_config
+from .config import load_config, write
 from . import history
 
 
-def write(path, key, value):
-    """One setting into the owner's file; its other lines and comments stay as they are. None: back to the default."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().splitlines()
-    except OSError:
-        lines = []
-    lines = [row for row in lines if not re.match(rf"\s*{re.escape(key)}\s*[=:]", row)]
-    if "[doorman]" not in [row.strip() for row in lines]:
-        lines.append("[doorman]")
-    if value is not None:
-        at = [row.strip() for row in lines].index("[doorman]") + 1
-        lines.insert(at, f"{key} = {value}")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
-
-
 def switch(what):
-    """doorman-switch on|off|status (systemd user service); "off" when it is not installed (tests)."""
+    """doorman-switch on|off|status (call screening); "off" when it is not installed (tests)."""
     try:
         return subprocess.run(["doorman-switch", what], capture_output=True, text=True, timeout=10).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
@@ -37,11 +19,11 @@ def page(path):
 
     def changed(key, value):
         write(path, key, value)
-        if not history.now() and switch("status") == "on":       # it reads its settings at the start; never amid a call
+        if not history.now():                                    # it reads these at the start; never amid a call
             subprocess.Popen(["systemctl", "--user", "try-restart", "doorman.service"])
 
     calls = Adw.PreferencesGroup(title="Call screening")
-    screen = Adw.SwitchRow(title="Screen calls", subtitle="Doorman answers first; the caller presses 1 to ring you")
+    screen = Adw.SwitchRow(title="Screen calls", subtitle="Doorman answers first; the caller presses 1 to ring you. Off: calls just ring")
     screen.set_active(switch("status") == "on")
     screen.connect("notify::active", lambda r, _p: switch("on" if r.get_active() else "off"))
     calls.add(screen)

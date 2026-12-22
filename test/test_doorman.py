@@ -31,7 +31,7 @@ class DoormanTest(dbusmock.DBusTestCase):
         with open(conf, "w") as f:
             mms = 5 if "live" in self._testMethodName else 2      # live test: a longer message
             f.write(f"[doorman]\nanswer_seconds = 0.5\nwait_seconds = 1\nring_seconds = 2\nmax_message_seconds = {mms}\n"
-                    f"lines = modem\nmessages = {self.tmp}/msgs\nplay = sleep 1\nring = sleep 30\nnotify = true\n"
+                    f"lines = modem\nmessages = {self.tmp}/msgs\nplay = sleep 1\nring = sleep 30\nnotify = true\nopen = touch {self.tmp}/opened\n"
                     "record = sh -c 'echo audio > \"$0\"; exec sleep 30' {file}\n")
             if "transcribed" in self._testMethodName or "live" in self._testMethodName:   # stand-in for whisper.cpp
                 f.write("transcribe = sh -c 'echo hello from the test > \"$0\".txt' {base}\nlive_seconds = 0.5\n"
@@ -83,6 +83,18 @@ class DoormanTest(dbusmock.DBusTestCase):
         self.assertTrue(os.path.exists(f"{self.tmp}/msgs/{m['file']}"))   # no transcriber: the audio stays
         [entry] = self.call_log()
         self.assertEqual(entry[2:4], ["+15555550123", "left a message (2 s)"])
+
+    def test_screening_off_only_writes_down(self):
+        subprocess.run([sys.executable, DOORMAN, "--config", os.path.join(self.tmp, "doorman.conf"), "--screen", "off"], check=True,
+                       stdout=subprocess.DEVNULL)
+        self.ring(77)
+        time.sleep(1.5)
+        self.assertEqual([m for m in self.called() if m == "Accept"], [])
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "opened")))
+        self.caller("StateChanged", "iiu", [dbus.Int32(3), dbus.Int32(7), dbus.UInt32(0)])
+        time.sleep(.5)
+        with open(os.path.join(self.tmp, "msgs", "calls.log")) as f:
+            self.assertIn("missed call", f.read())
 
     def test_message_is_transcribed(self):
         self.ring(9)

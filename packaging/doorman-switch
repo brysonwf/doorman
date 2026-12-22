@@ -1,13 +1,13 @@
 #!/bin/sh
-# Doorman on/off for the phone's user (the switch in the Doorman window runs it).
+# Call screening on/off for the phone's user. The service runs either way: it shows and writes down calls and texts.
 #   doorman-switch on | off | toggle | status
 set -u
-svc() { systemctl --user "$@" doorman.service; }
+svc() { systemctl --user enable --now doorman.service >/dev/null 2>&1; }
 say() { notify-send -a Doorman Doorman "$1" 2>/dev/null || echo "$1"; }
 case "${1:-status}" in
-  on)     svc enable --now >/dev/null 2>&1 && say "On: Doorman answers calls first." ;;
-  off)    svc disable --now >/dev/null 2>&1 && say "Off: calls ring the phone as usual." ;;
-  toggle) if svc is-active --quiet; then "$0" off; else "$0" on; fi ;;
-  status) if svc is-active --quiet; then echo on; else echo off; fi ;;
+  on)     svc; doorman --screen on >/dev/null && say "On: Doorman answers calls first." ;;
+  off)    svc; doorman --screen off >/dev/null && say "Off: calls ring the phone as usual." ;;
+  toggle) if [ "$(doorman --screen status)" = on ]; then "$0" off; else "$0" on; fi ;;
+  status) doorman --screen status ;;
   *) echo "usage: doorman-switch on|off|toggle|status" >&2; exit 2 ;;
 esac

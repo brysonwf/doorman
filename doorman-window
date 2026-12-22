@@ -158,8 +158,6 @@ class Window(Adw.ApplicationWindow):
                 self.toasts.add_toast(Adw.Toast(title=f"Not sent: {problem}", timeout=6))
             else:
                 self.entry.set_text("")
-                if settings.switch("status") != "on":         # else the service writes it down
-                    texts.write(self.messages, "out", texts.dialable(number), text)
             self.entry.grab_focus()
         texts.send(number, text, done)
 
@@ -227,7 +225,7 @@ def main():
         if a.settings:
             win = settings.window(app, a.config)
         else:
-            win = Window(app, messages, a.config)
+            win = app.get_active_window() or Window(app, messages, a.config)
             win.present()
         if a.screenshot:
             GLib.timeout_add(2600, lambda: app.quit() if save_png(win, a.screenshot) else True)   # after the splash

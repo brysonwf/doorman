@@ -7,6 +7,7 @@ from datetime import datetime
 from gi.repository import GLib
 from .util import log, command, stop_procs
 from . import calllog
+from .config import load_config
 from .live import Live
 from . import status
 
@@ -15,11 +16,12 @@ TAKE = os.path.join(RUN, "doorman-take")
 
 
 class Screener:
-    def __init__(self, cfg):
+    def __init__(self, cfg, conf=None):
         self.cfg, self.calls = cfg, {}
         self.messages = os.path.expanduser(cfg["messages"])
         os.makedirs(self.messages, exist_ok=True)
         self.live = Live(cfg)
+        self.rung, self.conf = {}, conf                            # calls that just ring
         status.watch(self.calls)
 
     # ---- helpers ----
@@ -54,10 +56,22 @@ class Screener:
         except OSError as e:
             log(f"notify failed: {e}")
 
+    def show(self):
+        """Your turn: the window with the call's buttons."""
+        if self.cfg["open"].strip():
+            try:
+                subprocess.Popen(command(self.cfg["open"]), stdin=subprocess.DEVNULL)
+            except OSError as e:
+                log(f"could not open the window: {e}")
+
     # ---- events from the lines ----
     def incoming(self, line, cid, number):
-        if cid in self.calls:
+        if cid in self.calls or cid in self.rung:
             return
+        if not load_config(self.conf).getboolean("screen"):        # read each time: the switch works at once
+            log(f"{line.name}: call from {number or 'unknown'}; screening is off, it rings")
+            self.rung[cid] = {"line": line, "number": number or "unknown"}
+            return self.show()
         self.calls[cid] = {"line": line, "number": number or "unknown", "stage": "ringing", "procs": []}
         log(f"{line.name}: call from {number or 'unknown'}; picking up in {self.cfg['answer_seconds']}s")
         self.later(cid, self.cfg.getfloat("answer_seconds"), self.pick_up)
@@ -75,12 +89,21 @@ class Screener:
         except FileNotFoundError:
             pass
         self.notify(f"Call from {c['number']}: tap Take to answer (doorman --take)")
+        self.show()
         self.play(cid, "ringing")
         c["procs"].append(subprocess.Popen(command(self.cfg["ring"], number=c["number"]), stdin=subprocess.DEVNULL))
         c["ring_until"] = time.time() + self.cfg.getfloat("ring_seconds")
         self.later(cid, 0.5, self.check_taken)
 
+    def talking(self, cid):
+        """A call Doorman left alone was answered."""
+        if cid in self.rung:
+            self.rung[cid]["since"] = time.time()
+
     def ended(self, cid):
+        c = self.rung.pop(cid, None)
+        if c:
+            calllog.write(self.messages, c, f"you answered ({time.time() - c['since']:.0f} s)" if "since" in c else "missed call")
         if cid in self.calls:
             log(f"{self.calls[cid]['number']} hung up")
             self.finish(cid, hang_up=False)
