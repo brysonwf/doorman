@@ -124,7 +124,7 @@ every Linux phone, switched on like a built-in feature:
 Sources: FOSDEM 2026 "Mainline kernel for Fairphones" (Luca Weiss), LINMOB weekly 41/2026, Lemmy/catcrafts FP6 posts.
 
 ## License
-GPL-2.0, like Hingeboard.
+GPL-2.0-or-later, like Hingeboard. The Linux kernel patches in `tools/kernel` keep the license named in each file.
 
 ## Phone and desktop
 
