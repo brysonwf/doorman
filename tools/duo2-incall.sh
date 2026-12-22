@@ -16,12 +16,25 @@ set_ctl() { amixer -q -c "$CARD" cset "name=$1" "$2"; }
 
 music() { set_ctl "Incall_Music Audio Mixer MultiMedia3" "$1" || return; for p in $PATHS; do set_ctl "$p Incall Music Switch" "$1"; done; }
 record_on() { set_ctl "MultiMedia3 Mixer VOC_REC_DL" "$1" || return; for p in $PATHS; do set_ctl "$p Incall Record" "$2"; done; }
+# The caller hears nothing before OpenDuo's duo2-callaudio has opened the call's voice path (PCM 3 or 4). A call that woke
+# the phone got it 12 s late (2026-12-22) and the whole greeting was lost: wait for it, 15 s at most.
+ASOUND=${DUO2_ASOUND:-/proc/asound}
+path_open() { cat "$ASOUND/card$CARD"/pcm[34]p/sub0/status 2>/dev/null | grep -q "^state: RUNNING"; }
+wait_path() {
+  n=0
+  [ -r "$ASOUND/card$CARD/pcm3p/sub0/status" ] || return 0    # a kernel that does not tell
+  until path_open; do
+    [ $n -lt "${DUO2_WAIT_TENTHS:-150}" ] || { echo "$0: no voice path yet, going on without it" >&2; return; }
+    sleep 0.1; n=$((n + 1))
+  done
+  [ $n -lt 10 ] || echo "$0: the voice path came after $((n / 10)) s" >&2
+}
 off() { music 0 2>/dev/null; record_on 0 0 2>/dev/null; }
 
 case "${1:-}" in
   play)
     [ -f "${2:-}" ] || { echo "usage: $0 play <file.wav>" >&2; exit 2; }
-    music 1 && aplay -q -D "plughw:$CARD,2" "$2"; rc=$?; music 0; exit $rc ;;   # aplay takes the format from the WAV header
+    wait_path; music 1 && aplay -q -D "plughw:$CARD,2" "$2"; rc=$?; music 0; exit $rc ;;   # aplay takes the format from the WAV header
   record)
     [ -n "${2:-}" ] || { echo "usage: $0 record <file.wav>" >&2; exit 2; }
     record_on 1 1 || exit 1

@@ -82,6 +82,7 @@ hear the greeting.
     python3 test/test_callapp.py      # ringing, the lock screen's interface, talking back, blocking
     python3 test/test_window.py       # history, contacts, picture messages, the window
     python3 test/test_sip.py          # real SIP calls from an Asterisk PBX (see its docstring)
+    sh test/test_incall.sh            # the Duo 2: the greeting waits for the call's sound path
 
 `tools/window-demo.sh OUT.png idle --size 538x709` draws the window with sample data.
 
