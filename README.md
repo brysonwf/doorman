@@ -66,8 +66,8 @@ caller and record them, Doorman then needs in-call playback and recording in the
 real cell line, but it is not in OpenDuo's kernel yet; see [docs/kernel-incall.md](docs/kernel-incall.md). Other Qualcomm phones
 need the same kind of work. SIP lines need nothing special.
 
-**Known problem (Duo 2):** when a call wakes the phone from sleep, the sound can start several seconds late, so the caller may not
-hear the greeting.
+**Known problem (Duo 2):** OpenDuo's call sound service can notice an answered call late. Doorman waits up to 15 seconds for the sound
+before it speaks. The fix is one line in `duo2-callaudio`: connect to `notify::state` instead of `state-changed`.
 
 ## How it works
 
