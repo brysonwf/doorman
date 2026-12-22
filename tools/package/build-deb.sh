@@ -23,7 +23,7 @@ Version: $V
 Architecture: all
 Maintainer: Doorman <doorman@localhost>
 Depends: python3, python3-gi, gir1.2-glib-2.0, modemmanager, libnotify-bin, gir1.2-gtk-4.0, gir1.2-adw-1
-Recommends: pipewire-bin | pulseaudio-utils, alsa-utils
+Recommends: flite, feedbackd, mmsd-tng, pipewire-bin | pulseaudio-utils, alsa-utils
 Suggests: baresip
 Section: comm
 Priority: optional
@@ -33,6 +33,33 @@ Description: call screener / answering machine for Linux phones
  or off with the "Call screening" app (doorman-switch).
 CTL
 dpkg-deb --root-owner-group --build "$p" "$out/doorman_${V}_all.deb" >/dev/null
+
+# doorman-phone: instead of GNOME Calls and Chatty, where a phone's own packages ask for those two by name
+m=$tmp/phone
+install -d "$m/DEBIAN" "$m/usr/bin" "$m/usr/share/dbus-1/services"
+install -m 755 "$here/packaging/gnome-calls" "$m/usr/bin/gnome-calls"
+printf '[D-BUS Service]\nName=org.gnome.Calls\nExec=/bin/false\nSystemdService=doorman.service\n' \
+	> "$m/usr/share/dbus-1/services/org.gnome.Calls.service"
+for unit in duo-calls-daemon duo-chatty-daemon; do # OpenDuo starts those two in the background; Doorman runs already
+	install -d "$m/usr/lib/systemd/user/$unit.service.d"
+	printf '[Unit]\nConditionPathExists=!/usr/bin/doorman\n' > "$m/usr/lib/systemd/user/$unit.service.d/doorman.conf"
+done
+cat > "$m/DEBIAN/control" <<CTL
+Package: doorman-phone
+Version: $V
+Architecture: all
+Maintainer: Doorman <doorman@localhost>
+Depends: doorman (= $V), feedbackd, mmsd-tng, flite
+Provides: gnome-calls, chatty
+Conflicts: gnome-calls, chatty
+Replaces: gnome-calls, chatty
+Section: comm
+Priority: optional
+Description: Doorman as the phone's own calls and messages app
+ Takes the place of GNOME Calls and Chatty: rings, shows calls on the lock screen,
+ opens phone-number links, and sends and receives texts and picture messages.
+CTL
+dpkg-deb --root-owner-group --build "$m" "$out/doorman-phone_${V}_all.deb" > /dev/null
 
 d=$tmp/duo2
 install -d "$d/DEBIAN" "$d/etc/doorman" "$d/usr/lib/doorman"

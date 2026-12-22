@@ -1,8 +1,8 @@
 """Doorman's settings: the gear in its window, and "Doorman" in the desktop's control center (doorman-window --settings)."""
-import subprocess
-from gi.repository import Adw
+import os, subprocess
+from gi.repository import Adw, GLib, Gtk
 from .config import load_config, write
-from . import history
+from . import contacts, history
 
 
 def switch(what):
@@ -23,7 +23,8 @@ def page(path):
             subprocess.Popen(["systemctl", "--user", "try-restart", "doorman.service"])
 
     calls = Adw.PreferencesGroup(title="Call screening")
-    screen = Adw.SwitchRow(title="Screen calls", subtitle="Doorman answers first; the caller presses 1 to ring you. Off: calls just ring")
+    screen = Adw.SwitchRow(title="Screen calls",
+                           subtitle="Doorman answers first; the caller presses 1 to ring you. Off: calls just ring")
     screen.set_active(switch("status") == "on")
     screen.connect("notify::active", lambda r, _p: switch("on" if r.get_active() else "off"))
     calls.add(screen)
@@ -47,6 +48,20 @@ def page(path):
     row.connect("notify::active", notify)
     notes.add(row)
     out.add(notes)
+    book = Adw.PreferencesGroup(title="Contacts")
+    cards = Adw.ActionRow(title="Import contacts", subtitle="A .vcf file, as Google Contacts, iPhone and Android export it",
+                          activatable=True)
+
+    def chosen(dialog, result):
+        try:
+            with open(dialog.open_finish(result).get_path(), encoding="utf-8", errors="replace") as f:
+                count = contacts.Contacts(os.path.join(os.path.dirname(path), "contacts.json")).add_cards(f.read())
+            cards.set_subtitle(f"{count} numbers added")
+        except (GLib.Error, OSError) as e:
+            cards.set_subtitle(f"Not imported: {e}")
+    cards.connect("activated", lambda r: Gtk.FileDialog(title="Contacts file").open(r.get_root(), None, chosen))
+    book.add(cards)
+    out.add(book)
     return out
 
 

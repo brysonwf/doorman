@@ -5,7 +5,7 @@ import os, shutil, subprocess, sys, tempfile, unittest
 from datetime import datetime, timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from doormanlib import contacts, history
+from doormanlib import contacts, history, mms, talkback
 
 
 class HistoryTest(unittest.TestCase):
@@ -53,6 +53,15 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual([e["items"] for e in history.past(d)], [[("them", "Hello")]])
         shutil.rmtree(d)
 
+    def test_what_you_said_to_the_caller_stands_where_you_said_it(self):
+        woven = talkback.weave("hello is anyone there oh good bye", [(4, "Back in 5"), (4, "Wait"), (99, "Bye")])
+        self.assertEqual(talkback.unweave(woven), [("them", "hello is anyone there"), ("you", "Back in 5"), ("you", "Wait"),
+                                                   ("them", "oh good bye"), ("you", "Bye")])
+        self.assertEqual(history.items("left a message (9 s)", talkback.weave("", [(0, "Hi")])), [("you", "Hi")])
+
+    def test_one_number_is_one_thread(self):
+        self.assertEqual({history.pretty(n) for n in ("+15555550142", "15555550142", "5555550142")}, {"(555) 555-0142"})
+
     def test_a_silent_message(self):
         self.assertEqual(history.items("left a message (4 s)", "[BLANK_AUDIO]"), [("them", "Voice message, 4 s (no text)")])
 
@@ -89,6 +98,31 @@ class ContactsTest(unittest.TestCase):
         self.assertFalse(c.named("(555) 555-0142"))
 
 
+    def test_import_block_and_me(self):
+        c = contacts.Contacts(os.path.join(tempfile.mkdtemp(), "contacts.json"))
+        c.block("(555) 555-0111", True)
+        count = c.add_cards("BEGIN:VCARD\r\nFN:Sam\r\n  Rivers\r\nTEL;TYPE=CELL:+1 555-555-0123\r\nitem1.TEL:(555) 555-0111\r\n"
+                            "END:VCARD\r\nBEGIN:VCARD\r\nFN:No Number\r\nEND:VCARD\r\n")
+        self.assertEqual((count, c.name("(555) 555-0123")), (2, "Sam Rivers"))
+        self.assertTrue(c.blocked("(555) 555-0111"))
+        c.me = "(555) 555-0199"
+        self.assertEqual(c.name("(555) 555-0199"), "Me")
+
+
+class PictureMessageTest(unittest.TestCase):
+    def test_parts(self):
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "raw"), "wb") as f:
+            f.write(b"<smil/>JPEGDATALook at this")
+        raw = os.path.join(d, "raw")
+        found = mms.parts(os.path.join(d, "pictures"), {"Attachments": [
+            ("0", "application/smil", raw, 0, 7), ("1", "image/jpeg", raw, 7, 8),
+            ("2", "text/plain;charset=utf-8", raw, 15, 12)]}, "x")
+        self.assertEqual(found, [f"file://{d}/pictures/x_1.jpg", "Look at this"])
+        with open(f"{d}/pictures/x_1.jpg", "rb") as f:
+            self.assertEqual(f.read(), b"JPEGDATA")
+
+
 @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run, GTK 4 and libadwaita")
 class GtkPartsTest(unittest.TestCase):
     def test_one_setting_changes_the_rest_stays(self):
@@ -101,7 +135,7 @@ class GtkPartsTest(unittest.TestCase):
         cfg = config.load_config(path)
         self.assertEqual((cfg["ring_seconds"], cfg["lines"], cfg["notify"]), ("30", "sip", ""))
         config.write(path, "notify", None)
-        self.assertIn("notify-send", config.load_config(path)["notify"])
+        self.assertEqual(config.load_config(path)["notify"], "yes")
         with open(path) as f:
             self.assertTrue(f.read().startswith("# mine"))
 

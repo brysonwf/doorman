@@ -1,9 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Doorman
-Comment=Your screened calls as a chat: see what callers say as they say it, and pick up
-Exec=doorman-window
+Comment=Calls, texts and voicemail in one place
+Exec=doorman-window %u
+MimeType=x-scheme-handler/tel;x-scheme-handler/sms;
 Icon=call-start
 Categories=Telephony;
-Keywords=calls;voicemail;answering machine;transcript;doorman;
+Keywords=phone;calls;dial;texts;messages;sms;mms;voicemail;answering machine;doorman;
 X-Purism-FormFactor=Workstation;Mobile;

@@ -4,16 +4,25 @@ import time
 from datetime import timedelta
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gtk
-from . import history
+from gi.repository import Gdk, Gio, GLib, Gtk
+from . import history, talkback
 
 CSS = b"""
-.bubble { padding: 8px 13px; border-radius: 19px; background: #e9e9eb; color: black; font-size: 1.08em; }
+.bubble { padding: 7px 13px; border-radius: 18px; background: #e9e9eb; color: black; font-family: Inter, sans-serif; }
 .bubble.dark { background: #3b3b3d; color: white; }
 .bubble.you { background: #0a84ff; color: white; }
 .bubble.last { border-bottom-left-radius: 5px; }
-.bubble.you.last { border-bottom-left-radius: 19px; border-bottom-right-radius: 5px; }
-.bubble.live { background: #30b158; color: white; }
+.bubble.you.last { border-bottom-left-radius: 18px; border-bottom-right-radius: 5px; }
+.picture { border-radius: 18px; }
+.sent { font-size: 0.78em; font-weight: 600; opacity: 0.55; margin: 0 16px 8px 0; }
+.threads row { border-radius: 10px; }
+.threads .preview { font-size: 0.9em; opacity: 0.6; }
+.threads .when { font-size: 0.82em; opacity: 0.55; }
+.threads row:selected { background: #0a84ff; color: white; }
+.threads row:selected .preview, .threads row:selected .when { opacity: 0.85; }
+.who { font-size: 0.82em; font-weight: 600; }
+.second { background: alpha(currentColor, 0.08); border-radius: 14px; padding: 8px 12px; }
+.key:checked { background: #0a84ff; color: white; }
 .note { font-size: 0.82em; opacity: 0.6; margin: 6px 0; }
 .stamp { font-size: 0.8em; opacity: 0.6; margin: 16px 0 6px 0; }
 .pickup { background: #30b158; color: white; font-weight: bold; min-height: 52px; font-size: 1.15em; }
@@ -23,6 +32,7 @@ CSS = b"""
 .compose { border-radius: 19px; padding: 2px 6px 2px 14px; min-height: 36px; background: transparent;
            border: 1px solid alpha(currentColor, 0.25); }
 .send { background: #0a84ff; color: white; min-width: 30px; min-height: 30px; padding: 0; }
+.plus { min-width: 30px; min-height: 30px; padding: 0; }
 .send:disabled { background: alpha(currentColor, 0.2); }
 """
 PAUSE = timedelta(hours=1)                               # a new time stamp after this long
@@ -38,6 +48,25 @@ def label(text, *classes, xalign=0.5):
     w = Gtk.Label(label=text, xalign=xalign, wrap=True, css_classes=list(classes))
     w.set_wrap_mode(2)                                   # word, then char
     return w
+
+
+def picture(address, side):
+    """A picture message; a tap opens it."""
+    path = address.removeprefix("file://")
+    try:
+        texture = Gdk.Texture.new_from_filename(path)
+    except GLib.Error:                                   # a film, a sound, or a file that is gone
+        return bubble("Attachment: " + path.rsplit("/", 1)[-1], side)
+    wide = min(280, texture.get_width())
+    p = Gtk.Picture(paintable=texture, can_shrink=True, width_request=wide,
+                    height_request=round(wide * texture.get_height() / texture.get_width()))
+    frame = Gtk.Box(css_classes=["picture"], overflow=Gtk.Overflow.HIDDEN, margin_start=14, margin_end=14, margin_bottom=6,
+                    halign=Gtk.Align.END if side == "you" else Gtk.Align.START)
+    frame.append(p)
+    tap = Gtk.GestureClick()
+    tap.connect("released", lambda *_: Gio.AppInfo.launch_default_for_uri(address, None))
+    frame.add_controller(tap)
+    return frame
 
 
 def bubble(text, side, last=True, live=False, dark=False):
@@ -65,11 +94,18 @@ def fill(box, calls, current, dark=False):
         if side == "note":
             box.append(label(text, "note"))
             continue
+        if text.startswith("file://"):
+            box.append(picture(text, side))
+            continue
         after = rows[i + 1] if i + 1 < len(rows) else None
         box.append(bubble(text, side, not after or after[1] != side or after[0] - when > PAUSE, dark=dark))
+    if calls and calls[-1]["kind"] == "text" and rows[-1][1] == "you" and not current:
+        box.append(label("Sent", "sent", xalign=1.0))
     for c in current:
         box.append(label(history.STAGES.get(c["stage"], c["stage"]), "stamp"))
-        box.append(bubble(c.get("heard") or "...", "them", live=True))
+        turns = talkback.unweave(c.get("heard", "")) or [("them", "...")]
+        for side, text in turns + ([("them", "...")] if turns[-1][0] == "you" else []):
+            box.append(bubble(text, side, live=side == "them", dark=dark))
 
 
 def since_text(since):

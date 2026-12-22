@@ -6,9 +6,10 @@ import json, os, re, subprocess, time
 from datetime import datetime
 from gi.repository import GLib
 from .util import log, command, stop_procs
-from . import calllog
+from . import calllog, history, notice
 from .config import load_config
 from .live import Live
+from .talkback import weave
 from . import status
 
 RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
@@ -22,6 +23,8 @@ class Screener:
         os.makedirs(self.messages, exist_ok=True)
         self.live = Live(cfg)
         self.rung, self.conf = {}, conf                            # calls that just ring
+        self.name, self.blocked = lambda number: number, lambda number: False      # the contacts, once there are any
+        self.notices = notice.Notices(cfg, self.show)
         status.watch(self.calls)
 
     # ---- helpers ----
@@ -48,26 +51,37 @@ class Screener:
                 then(cid)
         c["line"].play(cid, self.sound(name), done)
 
-    def notify(self, text):
-        if not self.cfg["notify"].strip():
-            return                                    # turned off in the settings
-        try:
-            subprocess.Popen(command(self.cfg["notify"], text=text))
-        except OSError as e:
-            log(f"notify failed: {e}")
+    def who(self, number):
+        return self.name(history.pretty(number))
 
-    def show(self):
-        """Your turn: the window with the call's buttons."""
+    def notify(self, text, number=None, **more):
+        self.notices.show(text, number, **more)
+
+    def text(self, number, text):
+        """A text came in."""
+        if not self.blocked(history.pretty(number)):
+            self.notify(text, number, title=self.who(number))
+
+    def show(self, number=None):
+        """Your turn: the window with the call's buttons, or this number's conversation."""
         if self.cfg["open"].strip():
             try:
-                subprocess.Popen(command(self.cfg["open"]), stdin=subprocess.DEVNULL)
+                subprocess.Popen(command(self.cfg["open"]) + ([f"sms:{number}"] if number else []), stdin=subprocess.DEVNULL)
             except OSError as e:
                 log(f"could not open the window: {e}")
+
+    @staticmethod
+    def take():
+        open(TAKE, "w").close()
 
     # ---- events from the lines ----
     def incoming(self, line, cid, number):
         if cid in self.calls or cid in self.rung:
             return
+        if number and self.blocked(history.pretty(number)):
+            log(f"{line.name}: a blocked number, turned away")
+            calllog.write(self.messages, {"line": line, "number": number}, "blocked")
+            return line.hangup(cid)
         if not load_config(self.conf).getboolean("screen"):        # read each time: the switch works at once
             log(f"{line.name}: call from {number or 'unknown'}; screening is off, it rings")
             self.rung[cid] = {"line": line, "number": number or "unknown"}
@@ -88,10 +102,11 @@ class Screener:
             os.remove(TAKE)
         except FileNotFoundError:
             pass
-        self.notify(f"Call from {c['number']}: tap Take to answer (doorman --take)")
+        self.notify(f"{self.who(c['number'])} pressed 1: tap to pick up", c["number"])
         self.show()
         self.play(cid, "ringing")
-        c["procs"].append(subprocess.Popen(command(self.cfg["ring"], number=c["number"]), stdin=subprocess.DEVNULL))
+        if self.cfg["ring"].strip():                               # else callapp rings
+            c["procs"].append(subprocess.Popen(command(self.cfg["ring"], number=c["number"]), stdin=subprocess.DEVNULL))
         c["ring_until"] = time.time() + self.cfg.getfloat("ring_seconds")
         self.later(cid, 0.5, self.check_taken)
 
@@ -104,9 +119,26 @@ class Screener:
         c = self.rung.pop(cid, None)
         if c:
             calllog.write(self.messages, c, f"you answered ({time.time() - c['since']:.0f} s)" if "since" in c else "missed call")
+            if "since" not in c:
+                self.notify(f"Missed call from {self.who(c['number'])}", c["number"])
         if cid in self.calls:
             log(f"{self.calls[cid]['number']} hung up")
             self.finish(cid, hang_up=False)
+
+    def speak(self, cid, wav, done):
+        """Your words to the caller. During the greeting they come instead of it, and then the caller's turn is recorded."""
+        c = self.calls.get(cid)
+        if not c or c["stage"] == "ringing":
+            return False
+        if c["stage"] != "recording":
+            if c.get("timer"):
+                GLib.source_remove(c.pop("timer"))
+            stop_procs(c["procs"])
+            c["line"].stop(cid)
+            self.start_recording(cid)
+        self.later(cid, self.cfg.getfloat("max_message_seconds"), lambda i: self.finish(i, hang_up=True))    # you are talking
+        c["line"].play(cid, wav, done)
+        return True
 
     # ---- flow ----
     def pick_up(self, cid):
@@ -212,6 +244,7 @@ class Screener:
 
     def message_done(self, c, f, meta, text):
         """After the (optional) transcription: save the message's details, log the call, tell the owner."""
+        text = weave(text or "", c.get("said", [])) or None
         if text:
             meta["text"] = text
             if not self.cfg.getboolean("keep_audio", fallback=False):
@@ -220,4 +253,5 @@ class Screener:
         with open(f[:-4] + ".json", "w") as out:
             json.dump(meta, out, indent=1)
         calllog.write(self.messages, c, f"left a message ({meta['seconds']} s)", text or os.path.basename(f))
-        self.notify(f"Message from {c['number']}: {text}" if text else f"New message from {c['number']}")
+        who = self.who(c["number"])
+        self.notify(f"Message from {who}: {text}" if text else f"New message from {who}", c["number"])

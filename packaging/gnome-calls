@@ -1,0 +1,9 @@
+#!/bin/sh
+# What other programs ask of GNOME Calls, done by Doorman: gnome-calls --dial NUMBER | tel:NUMBER | (nothing: open it)
+case "${1:-}" in
+	--daemon) exec systemctl --user start doorman.service ;;
+	--dial | -d) exec doorman-window --dial "${2:-}" ;;
+	--dial=*) exec doorman-window --dial "${1#--dial=}" ;;
+	-*) exec doorman-window ;;
+	*) exec doorman-window "$@" ;;
+esac

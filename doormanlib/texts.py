@@ -25,8 +25,8 @@ def write(messages, direction, number, text, when=None):
 
 
 class Watcher:
-    def __init__(self, bus, messages):
-        self.bus, self.messages, self.done = bus, messages, set()
+    def __init__(self, bus, messages, arrived=None):
+        self.bus, self.messages, self.done, self.arrived = bus, messages, set(), arrived
         bus.signal_subscribe(None, MESSAGING, "Added", None, None, Gio.DBusSignalFlags.NONE, self._added)
 
     def _props(self, path):
@@ -53,6 +53,8 @@ class Watcher:
                     return False
                 write(self.messages, "in" if received else "out", p.get("Number", ""), p.get("Text", ""))
                 log(f"text {'from' if received else 'to'} {p.get('Number', '')}")
+                if received and self.arrived:
+                    self.arrived(p.get("Number", ""), p.get("Text", ""))
             return False
         if check():
             GLib.timeout_add_seconds(1, check)

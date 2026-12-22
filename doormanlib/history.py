@@ -5,6 +5,7 @@ happening now from doorman-call.json (status.py), with texts (texts.log) mixed i
 import json, os, re
 from datetime import datetime
 from .status import STATUS
+from .talkback import unweave
 
 STAGES = {"ringing": "Answering...", "greeting": "Doorman is talking to them", "ringing-owner": "They pressed 1: ringing you",
           "beep": "Leaving a message", "recording": "Leaving a message", "sorry": "Telling them you're busy"}
@@ -58,7 +59,7 @@ def items(outcome, detail):
     detail = " ".join(detail.replace("[BLANK_AUDIO]", "").split())     # whisper's word for silence
     if m:
         if detail and not detail.endswith(".wav"):
-            return said + [("them", detail)]
+            return said + unweave(detail)
         return said + [("them", f"Voice message, {m.group(1)} s (no text)")]
     if outcome.startswith("you picked up") or outcome == "you took the call":
         return said + [("you", "You picked up")]
@@ -75,7 +76,7 @@ def items(outcome, detail):
 
 def pretty(number):
     """+15555550142 / 5555550142 -> (555) 555-0142; anything else as it came."""
-    d = number[2:] if number.startswith("+1") else number
+    d = number[2:] if number.startswith("+1") else number[1:] if len(number) == 11 and number[0] == "1" else number
     if len(d) == 10 and d.isdigit():
         return f"({d[:3]}) {d[3:6]}-{d[6:]}"
     return number

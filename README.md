@@ -29,6 +29,15 @@ DSP, so it needs in-call playback/record support in the kernel (patches describe
 `cd tools && npm install msedge-tts && node make-sounds.mjs` writes `sounds/*.wav`; or record your own
 (`greeting.wav`, `ringing.wav`, `sorry.wav`, `beep.wav`; 8 kHz mono) into `/usr/share/doorman/sounds/`.
 
+## The whole phone app (v0.3)
+With the `doorman-phone` package Doorman takes the place of GNOME Calls and Chatty (it provides both names, so a phone's own
+packages stay installed). It offers the same interface on the session bus (`org.gnome.Calls`), so the lock screen's call card,
+the keys that silence a ring, do-not-disturb and the ringtone setting work as before.
+- Calls: dial, answer, decline, mute, speaker, keypad, a second call (hold and switch), missed-call notices, `tel:` links.
+- Texts and picture messages (ModemManager, mmsd-tng), one thread per person, search, `sms:` links.
+- Contacts: name, block, import a `.vcf` file (Settings).
+- While Doorman has a caller, their words appear live in the thread. Type, and Doorman says it to them (`speak`, flite by default).
+
 ## Lines it answers
 | Line | How | Setting |
 |---|---|---|
@@ -62,7 +71,9 @@ Prompts: make them on a PC with `tools/make-sounds.mjs` (neural voice) and copy 
 `~/.local/share/doorman/`, or record your own with `pw-record`. Settings: `doorman.conf.example`.
 
 ## Test (no phone needed)
-    python3 test/test_doorman.py      # cell line against a fake ModemManager (python-dbusmock): 6 tests
+    python3 test/test_doorman.py      # cell line against a fake ModemManager (python-dbusmock): 11 tests
+    python3 test/test_callapp.py      # ringing, the lock screen's interface, talk-back, blocking: 5 tests
+    python3 test/test_window.py       # history, contacts, picture messages, the window: 17 tests
     python3 test/test_sip.py          # SIP line with real calls from an Asterisk PBX: 2 tests (see its docstring)
 
 Cell: no key leaves a message, press 1 + take, press 1 not taken, other keys ignored, caller hangs up mid-greeting, answered

@@ -21,7 +21,7 @@ printf '%s\n' \
  "$today 11:32:20	in	+15555550123	I will bring the boat keys 🚤" | tr -d '\r' > "$d/msgs/texts.log"
 if [ "$mode" = live ]; then
   now=$(date +%s)
-  printf '{"calls":[{"number":"+15555550188","line":"modem","stage":"recording","since":%s,"heard":"%s"}]}' "$((now - 12))" "$heard" > "$d/doorman-call.json"
+  printf '{"calls":[{"number":"+15555550188","line":"modem","stage":"recording","since":%s,"heard":"%s ⟦Great, I will be there at three⟧ perfect, see you then"}]}' "$((now - 12))" "$heard" > "$d/doorman-call.json"
 fi
 printf '{"(555) 555-0123": {"name": "Sam Rivers"}, "(555) 555-0142": {"name": "Dentist"}}' > "$d/contacts.json"
 printf '[doorman]\nmessages = %s/msgs\n' "$d" > "$d/doorman.conf"

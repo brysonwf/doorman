@@ -8,6 +8,7 @@ DEFAULTS = {
     "screen": "yes",                # no: calls just ring, Doorman only shows them and writes them down
     "open": "systemd-run --user --quiet --collect doorman-window",   # when it is your turn: the window with the buttons
     "answer_seconds": "1", "wait_seconds": "6", "ring_seconds": "25", "max_message_seconds": "120",
+    "speak": "flite -voice slt -t {text} -o {file}",      # your typed reply, said to the caller; or nothing
     "greeting": SOUNDS + "/greeting.wav", "ringing": SOUNDS + "/ringing.wav",
     "sorry": SOUNDS + "/sorry.wav", "beep": SOUNDS + "/beep.wav",
     "messages": "~/Voicemail",
@@ -17,8 +18,9 @@ DEFAULTS = {
     "live_notify": "notify-send -h string:x-canonical-private-synchronous:doorman-live Doorman '{number}: {text}'",
     "play": "pw-play {file}",                                  # modem: sound to the caller
     "record": "pw-record --channels 1 {file}",                 # modem: the caller's voice to a file
-    "ring": "pw-play /usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga",   # alert you, the owner
-    "notify": "notify-send Doorman '{text}'",
+    "ring": "",                  # nothing: the phone's own ringtone (feedbackd); or a command of yours
+    "wake": "",                  # lights a dark screen when a call rings
+    "notify": "yes",             # yes, nothing (off), or a command with {text}
     "sip_control": "127.0.0.1:4444",                           # baresip ctrl_tcp
     "sip_silence": SOUNDS + "/silence.wav",                    # made on first run
     "sip_talk_source": "pulse,", "sip_talk_player": "pulse,",  # baresip devices once you take a SIP call
