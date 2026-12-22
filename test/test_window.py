@@ -17,6 +17,10 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(history.items("not answered (picked up on the phone, or the caller was gone)", ""),
                          [("note", "Not answered")])
 
+    def test_calls_you_made(self):
+        self.assertEqual(history.items("you called (75 s)", ""), [("you", "You called, 1:15")])
+        self.assertEqual(history.items("you called, no answer", ""), [("you", "You called, no answer")])
+
     def test_past_reads_the_log_newest_last(self):
         d = tempfile.mkdtemp()
         with open(os.path.join(d, "calls.log"), "w") as f:

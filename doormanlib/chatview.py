@@ -18,6 +18,8 @@ CSS = b"""
 .stamp { font-size: 0.8em; opacity: 0.6; margin: 16px 0 6px 0; }
 .pickup { background: #30b158; color: white; font-weight: bold; min-height: 52px; font-size: 1.15em; }
 .pickup:hover { background: #3cc766; }
+.key { min-width: 52px; min-height: 52px; font-size: 1.2em; padding: 0; }
+.hangup { background: #ff453a; color: white; }
 .compose { border-radius: 19px; padding: 2px 6px 2px 14px; min-height: 36px; background: transparent;
            border: 1px solid alpha(currentColor, 0.25); }
 .send { background: #0a84ff; color: white; min-width: 30px; min-height: 30px; padding: 0; }

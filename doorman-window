@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
-from doormanlib import chatview, contacts, history, settings, sidebar, splash, texts
+from doormanlib import callbar, chatview, contacts, history, phone, settings, sidebar, splash, texts
 from doormanlib.config import load_config, DEFAULT_PATH
 from doormanlib.status import STATUS
 
@@ -40,13 +40,19 @@ class Window(Adw.ApplicationWindow):
         self.pencil.connect("clicked", self.rename)
         talk = self.pane(self.title, self.scroll, self.pencil)
         talk.add_bottom_bar(self.bar)
+        self.phone = phone.Phone(lambda: self.refresh())
+        self.callbar = callbar.CallBar(self.phone, self.people.name)
+        talk.add_bottom_bar(self.callbar)
         talk.add_bottom_bar(self.composer())
+        self.dial = Gtk.Button(icon_name="call-start-symbolic", tooltip_text="Call")
+        self.dial.connect("clicked", lambda _b: self.phone.dial(texts.dialable(self.number)))
+        talk.header.pack_end(self.dial)
         gear = Gtk.Button(icon_name="emblem-system-symbolic", tooltip_text="Settings")
         gear.connect("clicked", lambda _b: settings.dialog(self, self.conf))
         self.side = sidebar.Sidebar(self.people, self.open)
         left = self.pane(Adw.WindowTitle(title="Messages"), self.side, gear)
-        new = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="New message")
-        new.connect("clicked", lambda _b: self.ask("New message", "To which number?", "Number", "", self.start))
+        new = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="New message or call")
+        new.connect("clicked", self.new)
         left.header.pack_start(new)
         self.split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(child=left, title="Doorman"),
                                              content=Adw.NavigationPage(child=talk, title="Conversation"),
@@ -77,8 +83,12 @@ class Window(Adw.ApplicationWindow):
         return tuple(out)
 
     def refresh(self):
-        stamp = self.stamp()
         current = history.now()
+        mine = self.callbar.update(bool(current))
+        stamp = (*self.stamp(), mine)
+        if self.phone.problem:
+            self.toasts.add_toast(Adw.Toast(title=f"The call did not work: {self.phone.problem}", timeout=6))
+            self.phone.problem = None
         if current:                                   # keep the call timer ticking
             c = current[-1]
             self.stage.set_text(f"{self.people.name(history.pretty(c['number']))} · "
@@ -86,7 +96,7 @@ class Window(Adw.ApplicationWindow):
         if stamp != self.seen:
             self.seen = stamp
             past = history.past(self.messages)
-            callers = [history.pretty(c["number"]) for c in current]
+            callers = [history.pretty(c["number"]) for c in current] + ([mine] if mine else [])
             self.people.seen([e["number"] for e in past] + callers)
             self.talks = contacts.threads(past)
             if callers and self.number not in callers:            # someone is calling: show that conversation
@@ -108,6 +118,7 @@ class Window(Adw.ApplicationWindow):
         self.title.set_title(name)
         self.title.set_subtitle(self.number if self.number and name != self.number else "")
         self.pencil.set_visible(bool(self.number))
+        self.dial.set_visible(bool(self.number) and any(ch.isdigit() for ch in self.number))
         chatview.fill(self.chat, dict(self.talks).get(self.number, []),
                       [c for c in current if history.pretty(c["number"]) == self.number],
                       Adw.StyleManager.get_default().get_dark())
@@ -152,6 +163,10 @@ class Window(Adw.ApplicationWindow):
             self.entry.grab_focus()
         texts.send(number, text, done)
 
+    def new(self, _button):
+        """A number to write to or call: typed, or on the keys."""
+        self.ask("New message or call", "Type a number", "Number", "", self.start, keys=True)
+
     def start(self, number):
         if any(ch.isdigit() for ch in number):
             self.open(history.pretty(texts.dialable(number)))
@@ -164,9 +179,13 @@ class Window(Adw.ApplicationWindow):
         known = self.people.name(self.number) if self.people.named(self.number) else ""
         self.ask("Name this contact", self.number, "Name", known, named)
 
-    def ask(self, title, body, hint, text, then):
+    def ask(self, title, body, hint, text, then, keys=False):
         entry = Gtk.Entry(text=text, activates_default=True, placeholder_text=hint)
-        ask = Adw.AlertDialog(heading=title, body=body, extra_child=entry, default_response="ok", close_response="cancel")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.append(entry)
+        if keys:
+            box.append(callbar.keypad(lambda k: entry.set_text(entry.get_text() + k)))
+        ask = Adw.AlertDialog(heading=title, body=body, extra_child=box, default_response="ok", close_response="cancel")
         ask.add_response("cancel", "Cancel")
         ask.add_response("ok", "OK")
         ask.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)

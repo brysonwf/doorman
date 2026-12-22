@@ -1,18 +1,19 @@
 """Cell calls through ModemManager (system D-Bus). Sounds go to/from the call with the `play` / `record` commands."""
-import os, subprocess
+import os, subprocess, time
 from gi.repository import Gio, GLib
+from . import calllog
 from .util import log, command, stop_procs
 
 MM = "org.freedesktop.ModemManager1"
 VOICE, CALL = MM + ".Modem.Voice", MM + ".Call"
-RINGING_IN, TERMINATED, INCOMING = 3, 7, 1          # MMCallState / MMCallDirection
+RINGING_IN, ACTIVE, TERMINATED, INCOMING = 3, 4, 7, 1          # MMCallState / MMCallDirection
 
 
 class ModemLine:
     name = "modem"
 
     def __init__(self, screener, cfg, bus):
-        self.s, self.cfg, self.bus, self.procs = screener, cfg, bus, {}
+        self.s, self.cfg, self.bus, self.procs, self.mine = screener, cfg, bus, {}, {}
         sub = lambda iface, sig, fn: bus.signal_subscribe(None, iface, sig, None, None, Gio.DBusSignalFlags.NONE, fn)
         sub(VOICE, "CallAdded", self._added)
         sub(CALL, "StateChanged", self._state)
@@ -34,13 +35,22 @@ class ModemLine:
     def _added(self, _c, _s, _p, _i, _n, params):
         path = params.unpack()[0]
         try:
-            if self._prop(path, "Direction") == INCOMING and self._prop(path, "State") == RINGING_IN:
+            if self._prop(path, "Direction") != INCOMING:        # one you make: only written down
+                self.mine[path] = {"line": self, "number": self._prop(path, "Number")}
+            elif self._prop(path, "State") == RINGING_IN:
                 self.s.incoming(self, path, self._prop(path, "Number"))
         except GLib.Error as e:
             log(f"modem: could not read call {path}: {e.message}")
 
     def _state(self, _c, _s, path, _i, _n, params):
-        if params.unpack()[1] == TERMINATED:
+        state = params.unpack()[1]
+        if state == ACTIVE and path in self.mine:
+            self.mine[path]["since"] = time.time()
+        if state == TERMINATED:
+            c = self.mine.pop(path, None)
+            if c:
+                took = f"you called ({time.time() - c['since']:.0f} s)" if "since" in c else "you called, no answer"
+                calllog.write(self.s.messages, c, took)
             self.s.ended(path)
 
     # ---- line API ----

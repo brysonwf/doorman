@@ -62,6 +62,10 @@ def items(outcome, detail):
         return said + [("them", f"Voice message, {m.group(1)} s (no text)")]
     if outcome.startswith("you picked up") or outcome == "you took the call":
         return said + [("you", "You picked up")]
+    m = re.match(r"you called(?: \((\d+) s\))?", outcome)
+    if m:
+        length = m.group(1) and int(m.group(1))
+        return [("you", f"You called, {length // 60}:{length % 60:02d}" if m.group(1) else "You called, no answer")]
     short = outcome.split(" (")[0]                     # "not answered (picked up on the phone, ...)" -> "not answered"
     return said + [("note", short[:1].upper() + short[1:])]
 
