@@ -3,14 +3,14 @@
 (Bryson 2026-12-17: "It should be a GUI button", "should kind of look like this chat"). Reads calls.log and
 doorman-call.json; Pick up does what `doorman --take` does.
 
-Usage: doorman-window [--settings | --sim] [--config FILE] [--screenshot PNG]   (--screenshot: save the window after 2 s and quit; tests)"""
+Usage: doorman-window [--settings] [--config FILE] [--screenshot PNG]   (--screenshot: save the window after 2 s and quit; tests)"""
 import argparse, os, sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
-from doormanlib import callbar, chatview, contacts, history, phone, settings, sidebar, sim, splash, texts
+from doormanlib import callbar, chatview, contacts, history, phone, settings, sidebar, splash, texts
 from doormanlib.config import load_config, DEFAULT_PATH
 from doormanlib.status import STATUS
 
@@ -217,17 +217,13 @@ def main():
     ap.add_argument("--config", default=DEFAULT_PATH)
     ap.add_argument("--screenshot", help="save the window to this PNG after 2 s, then quit (tests)")
     ap.add_argument("--settings", action="store_true", help="only the settings (the control center opens this)")
-    ap.add_argument("--sim", action="store_true", help="only the SIM card (its icon on the desktop opens this)")
     a = ap.parse_args()
     messages = os.path.expanduser(load_config(a.config)["messages"])
-    app = Adw.Application(application_id="app.doorman." + ("Settings" if a.settings else "Sim" if a.sim else "Window"))
+    app = Adw.Application(application_id="app.doorman.Settings" if a.settings else "app.doorman.Window")
 
     def activate(app):
         if a.settings:
             win = settings.window(app, a.config)
-        elif a.sim:
-            win = app.get_active_window() or sim.window(app)
-            win.present()
         else:
             win = app.get_active_window() or Window(app, messages, a.config)
             win.present()
