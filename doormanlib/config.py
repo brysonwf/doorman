@@ -14,7 +14,7 @@ DEFAULTS = {
     "messages": "~/Voicemail",
     "transcribe": "",            # local speech-to-text for messages, e.g. whisper.cpp (writes {base}.txt)
     "keep_audio": "no",          # once a message has its text, delete the recording (kept if no text)
-    "live_transcript": "yes", "live_seconds": "3",   # show the message as text while it is left
+    "live_transcript": "yes", "live_seconds": "2",   # show the message as text while it is left
     "live_notify": "notify-send -h string:x-canonical-private-synchronous:doorman-live Doorman '{number}: {text}'",
     "play": "pw-play {file}",                                  # modem: sound to the caller
     "say": "",                   # modem: a typed reply while the caller is recorded; nothing: the same as play
