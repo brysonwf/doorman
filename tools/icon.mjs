@@ -157,11 +157,11 @@ function receiver(z0, z1) {
     path(outline(edge, high), `fill="url(#top)" stroke="#a89770" stroke-width="1"`), line(at(edge + 1.5, high).slice(1, -1), "#fff", 1, 0.8)];
 }
 
-/** A short rubber antenna behind the receiver, with a round tip. */
-function antenna(x, z) {
-  const foot = [x, HIGH + 8, z], tip = [x + 3, HIGH + 50, z];
-  return [line([foot, tip], "#23262e", 7.5), line([foot, [x + 0.6, HIGH + 30, z]], "#23262e", 10),
-    line([[x - 1.2, HIGH + 34, z], [x + 1.4, HIGH + 48, z]], "#8d93a1", 1.6, 0.8)];
+/** A cordless phone's chrome antenna, pushed in and folded flat along the top of the receiver; its tip looks out. */
+function antenna(z) {
+  const h = HIGH + 27, rod = (x0, x1, up, look, w, o) => line([[x0, h + up, z], [x1, h + up, z]], look, w, o);
+  return [rod(-68, 94, -2.4, "#5d4f30", 5, 0.35), rod(-74, -60, 0, "#2b2e36", 8), rod(-58, 40, 0, "#767c88", 5), rod(40, 92, 0, "#767c88", 3.8),
+    rod(-58, 40, 0.9, "#eef1f6", 2.2), rod(40, 92, 0.7, "#eef1f6", 1.6), rod(95, 96, 0, "#4a4e59", 7), rod(-73, -62, 1.6, "#7d8290", 1.4)];
 }
 
 const draw = (lit) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
@@ -169,7 +169,7 @@ const draw = (lit) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 
 <defs>
 ${defs}
 </defs>
-${[...box(), ...deck(-39, 46, 39, 122), ...speaker(-82, -52), ...speaker(52, 82), ...cups(4, 62), ...keys(-83, 44), ...light(69, 153, lit), ...antenna(80, 2), ...receiver(6, 48)]
+${[...box(), ...deck(-39, 46, 39, 122), ...speaker(-82, -52), ...speaker(52, 82), ...cups(4, 62), ...keys(-83, 44), ...light(69, 153, lit), ...receiver(6, 48), ...antenna(25)]
     .filter(Boolean).join("\n")}
 </svg>
 `;
