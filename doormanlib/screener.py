@@ -137,7 +137,7 @@ class Screener:
             c["line"].stop(cid)
             self.start_recording(cid)
         self.later(cid, self.cfg.getfloat("max_message_seconds"), lambda i: self.finish(i, hang_up=True))    # you are talking
-        c["line"].play(cid, wav, done)
+        getattr(c["line"], "say", c["line"].play)(cid, wav, done)
         return True
 
     # ---- flow ----

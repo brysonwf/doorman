@@ -74,11 +74,16 @@ class ModemLine:
         if done:
             GLib.child_watch_add(GLib.PRIORITY_DEFAULT, p.pid, lambda *_: done())
 
-    def play(self, cid, path, done):
-        if "{file}" in self.cfg["play"] and not os.path.exists(path):
+    def say(self, cid, path, done):
+        """Your typed reply, while the caller is being recorded."""
+        self.play(cid, path, done, self.cfg["say"].strip() or self.cfg["play"])
+
+    def play(self, cid, path, done, how=None):
+        how = how or self.cfg["play"]
+        if "{file}" in how and not os.path.exists(path):
             log(f"no sound at {path}; skipping it")
             return GLib.idle_add(lambda: done() and False)
-        self._spawn(cid, command(self.cfg["play"], file=path), done)
+        self._spawn(cid, command(how, file=path), done)
 
     def record(self, cid, path):
         self._spawn(cid, command(self.cfg["record"], file=path))
