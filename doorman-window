@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, GObject, Gtk
 from doormanlib import callbar, chatview, contacts, history, mms, onescreen, phone, settings, sidebar, splash, talkback, texts
 from doormanlib.ask import ask
 from doormanlib.config import load_config, DEFAULT_PATH
@@ -18,8 +18,11 @@ from doormanlib.status import STATUS
 
 TAKE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "doorman-take")   # same file as doorman --take
 
+# On an X11 desktop (MATE) the desktop draws the title bar and its buttons; on a phone the app has its own.
+DESKTOP = bool(os.environ.get("DISPLAY")) and not os.environ.get("WAYLAND_DISPLAY")
 
-class Window(Adw.ApplicationWindow):
+
+class Window(Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWindow):
     def __init__(self, app, messages, conf):
         super().__init__(application=app, title="Doorman", default_width=820, default_height=620)
         self.set_size_request(320, 300)
@@ -59,21 +62,25 @@ class Window(Adw.ApplicationWindow):
         name = Adw.WindowTitle(title="Messages")
         self.side.pages.connect("notify::visible-child-name", lambda pages, _p: name.set_title(
             pages.get_page(pages.get_visible_child()).get_title()))
-        left = self.pane(name, self.side, gear)
+        top = Gtk.Box(halign=Gtk.Align.CENTER)         # a phone: the page's name; wide: the three buttons
+        top.append(name)
+        top.append(self.side.switch)
+        self.side.switch.bind_property("visible", name, "visible",
+                                       GObject.BindingFlags.INVERT_BOOLEAN | GObject.BindingFlags.SYNC_CREATE)
+        left = self.pane(top, self.side, gear)
         new = Gtk.Button(icon_name="mail-message-new-symbolic", tooltip_text="New message")
         new.connect("clicked", self.new)
         left.header.pack_start(new)
-        for button in self.side.buttons:
-            left.header.pack_end(button)
         self.split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(child=left, title="Doorman"),
                                              content=Adw.NavigationPage(child=talk, title="Conversation"),
                                              min_sidebar_width=300, max_sidebar_width=340)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 600sp"))      # a phone: one at a time
         narrow.add_setter(self.split, "collapsed", True)
-        self.add_breakpoint(narrow)
+        sized = Adw.BreakpointBin(child=self.split, width_request=320, height_request=300)
+        sized.add_breakpoint(narrow)
         self.split.connect("notify::collapsed", lambda *_: self.fit((left.header, talk.header)))
-        self.toasts = Adw.ToastOverlay(child=self.split)
-        self.set_content(splash.wrap(self.toasts, "Doorman"))
+        self.toasts = Adw.ToastOverlay(child=sized)
+        (self.set_child if DESKTOP else self.set_content)(splash.wrap(self.toasts, "Doorman"))
         self.refresh()
         if not self.split.get_collapsed():
             self.set_focus(self.entry)
@@ -86,13 +93,15 @@ class Window(Adw.ApplicationWindow):
         monitor = self.get_display().get_monitor_at_surface(self.get_surface()) if self.get_surface() else None
         phone = single and monitor is not None and monitor.get_geometry().width <= 700
         for header in headers:
-            header.set_show_end_title_buttons(not phone)
+            header.set_show_end_title_buttons(not phone and not DESKTOP)
         if single:
             self.set_focus(None)                      # or the keyboard would come up over the list
 
     @staticmethod
     def pane(title, content, button):
         view, header = Adw.ToolbarView(content=content), Adw.HeaderBar(title_widget=title)
+        header.set_show_start_title_buttons(not DESKTOP)
+        header.set_show_end_title_buttons(not DESKTOP)
         header.pack_end(button)
         view.add_top_bar(header)
         view.header = header
