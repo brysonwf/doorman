@@ -25,7 +25,7 @@ class Reactions(unittest.TestCase):
             self.assertEqual(seen(talk((ME, "Hi"), (THEM, text))), [("Hi", [emoji])], text)
 
     def test_google_messages(self):
-        for emoji in (UP, HEART, "\U0001f468\u200d\U0001f469\u200d\U0001f467", "\U0001f44d\U0001f3fd"):
+        for emoji in (UP, HEART, "\U0001f468\u200d\U0001f469\u200d\U0001f467", "\U0001f44d\U0001f3fd", "1\ufe0f\u20e3", "\u2139\ufe0f"):
             text = f"\u200a\u200b{emoji}\u200b to \u201c\u200aSee you at 5\u200a\u201d\u200a\u200a"
             self.assertEqual(seen(talk((ME, "See you at 5"), (THEM, text))), [("See you at 5", [emoji])])
 

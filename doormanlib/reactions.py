@@ -8,7 +8,7 @@ TAKEN = {"like": "liked", "heart": "loved", "dislike": "disliked", "laugh": "lau
          "question mark": "questioned"}
 THINGS = r"(?P<thing>(?:an?|the) (?:image|picture|photo|movie|video|attachment|sticker|audio message|voice message))"
 QUOTE = r"[\u201c\"](?P<said>.*)[\u201d\"]\s*"
-SIGN = r"(?P<sign>(?=[^\x00-\x7f])[^\w\s\u201c\"]{1,12})"                                # an emoji may be many characters long
+SIGN = r"(?P<sign>[0-9#*]\ufe0f?\u20e3|\u2139\ufe0f?|(?=[^\x00-\x7f])[^\w\s\u201c\"]{1,12})"    # many characters can be one emoji
 FORMS = [re.compile(p, re.I | re.S) for p in (
     rf"(?P<word>{'|'.join(WORDS)}) (?:{QUOTE}|{THINGS})",               # iPhone
     rf"reacted {SIGN} to (?:{QUOTE}|{THINGS})",                         # iPhone, any emoji
