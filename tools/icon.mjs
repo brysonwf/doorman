@@ -44,7 +44,6 @@ const defs = [
   shade("front", [[0, "#a8976f"], [1, "#857552"]]),
   shade("shell", [[0, "#4d5262"], [1, "#2f333e"]]), shade("label", [[0, "#fff6e0"], [1, "#f0dcae"]]),
   shade("key", [[0, "#d2d6dd"], [1, "#a6abb6"]]), shade("lip", [[0, "#8b909c"], [1, "#666b77"]]),
-  shade("grip", [[0, "#fffaf0"], [1, "#e2d6b8"]]), shade("ear", [[0, "#fffaf0"], [1, "#e0d4b6"]]),
   spot("ground", [[0, "#000", 0.45], [1, "#000", 0]]), spot("glow", [[0, "#ff4a35", 0.42], [0.55, "#ff4a35", 0.26], [1, "#ff4a35", 0]]),
   spot("lit", [[0, "#ff7a63"], [0.55, "#ea3f2d"], [1, "#b3241a"]]), spot("dark", [[0, "#8a2a20"], [1, "#5a1610"]]),
 ].join("\n");
@@ -134,20 +133,35 @@ function cups(z0, z1) {
   });
 }
 
-/** The receiver lies across the back, its ends in the cups; the tape sits in the middle under it. No cord. */
+const blend = (stops, v) => {
+  const k = stops.findIndex(([o]) => o >= v), [o1, a] = stops[Math.max(k - 1, 0)], [o2, b] = stops[Math.max(k, 0)];
+  const m = o2 > o1 ? (v - o1) / (o2 - o1) : 0;
+  return `rgb(${a.map((c, n) => Math.round(c + (b[n] - c) * m)).join(" ")})`;
+};
+const ease = (from, to, v) => { const k = Math.min(1, Math.max(0, (v - from) / (to - from))); return k * k * (3 - 2 * k); };
+
+/** The receiver, one smooth piece: a slim arched grip that swells into round ends; these rest in the cups. No cord. */
 function receiver(z0, z1) {
-  const m = (z0 + z1) / 2, slice = (outline, up, look) => path(outline.map(([x, z]) => [x, HIGH + up, z]), look);
-  const block = (outline, from, to, look) => {
-    const out = [];
-    for (let up = from; up < to; up += 1.2) out.push(slice(outline, up, fill(up < from + 3 ? "#85754f" : "#a39470")));
-    return [...out, slice(outline, to, look)];
+  const m = (z0 + z1) / 2, reach = SIDE + 20, steps = 44, layers = 26;
+  const xs = Array.from({ length: steps + 1 }, (_, i) => -Math.cos((i / steps) * Math.PI) * reach);
+  const body = (x) => {
+    const u = Math.abs(x) / reach, end = ease(0.42, 0.8, u), tip = Math.sqrt(1 - Math.max(0, (u - 0.74) / 0.26) ** 2.6);
+    return { deep: (11.5 + 10 * end) * tip, low: 15 - 21 * ease(0.4, 0.74, u) + 3 * u, high: 31 - 11 * u ** 2.4 };
   };
-  const pad = (x) => round(x - 19, z0, x + 19, z1, 14), side = SIDE;
-  const shadow = lay(round(-side + 17, m + 2, side - 17, z1 + 13, 3), fill("#000", 0.24));
-  return [shadow, ...[-side, side].flatMap((x) => [...block(pad(x), -5, 18, fill("url(#ear)")),
-    slice(round(x - 12, z0 + 4, x + 12, z0 + 8, 2), 18, fill("#fff", 0.75))]),
-    ...block(round(-side - 10, m - 13, side + 10, m + 13, 7), 16, 29, fill("url(#grip)")),
-    slice(round(-side - 3, m - 9, side + 3, m - 5, 2), 29, fill("#fff", 0.75))];
+  const ring = (s, keep = 1, lift = 0) => {
+    const full = s < 0.4 ? 1 - 0.2 * (1 - s / 0.4) ** 2 : Math.sqrt(1 - 0.86 * ((s - 0.4) / 0.6) ** 2);
+    const side = (sign) => xs.filter((x) => Math.abs(x) <= reach * keep).map((x) => {
+      const b = body(x);
+      return [x * (0.96 + 0.04 * full), HIGH + b.low + (b.high - b.low) * s, m + sign * b.deep * full + lift];
+    });
+    return [...side(-1), ...side(1).reverse()];
+  };
+  const tones = [[0, [112, 98, 66]], [0.3, [160, 146, 110]], [0.55, [205, 191, 157]], [0.8, [238, 228, 204]], [1, [252, 246, 232]]];
+  const out = [lay(round(-SIDE + 14, m + 4, SIDE - 14, z1 + 14, 5), fill("#000", 0.12)),
+    lay(round(-SIDE + 17, m + 4, SIDE - 17, z1 + 10, 4), fill("#000", 0.16))];
+  for (let i = 0; i <= layers; i++) out.push(path(ring(i / layers), fill(blend(tones, i / layers))));
+  const shine = xs.filter((x) => Math.abs(x) < reach * 0.8).map((x) => [x, HIGH + body(x).high, m - body(x).deep * 0.12]);
+  return [...out, line(shine, "#fff", 3.2, 0.55), line(shine, "#fff", 1.4, 0.8)];
 }
 
 const draw = (lit) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
