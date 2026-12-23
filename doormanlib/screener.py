@@ -6,7 +6,7 @@ import json, os, re, subprocess, time
 from datetime import datetime
 from gi.repository import GLib
 from .util import log, command, stop_procs
-from . import calllog, history, notice
+from . import calllog, history, notice, reactions
 from .config import load_config
 from .live import Live
 from .talkback import weave
@@ -59,7 +59,8 @@ class Screener:
 
     def text(self, number, text):
         """A text came in."""
-        if not self.blocked(history.pretty(number)):
+        text = reactions.notice(text)                  # "Liked ..." without the whole message again
+        if text and not self.blocked(history.pretty(number)):
             self.notify(text, number, title=self.who(number))
 
     def show(self, number=None):

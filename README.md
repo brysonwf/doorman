@@ -81,6 +81,7 @@ before it speaks. The fix is one line in `duo2-callaudio`: connect to `notify::s
     python3 test/test_doorman.py      # the answering machine, against a fake ModemManager (python-dbusmock)
     python3 test/test_callapp.py      # ringing, the lock screen's interface, talking back, blocking
     python3 test/test_window.py       # history, contacts, picture messages, the window
+    python3 test/test_reactions.py    # "Liked ..." texts become an emoji on the message
     python3 test/test_sip.py          # real SIP calls from an Asterisk PBX (see its docstring)
     sh test/test_incall.sh            # the Duo 2: the greeting waits for the call's sound path
 

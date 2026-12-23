@@ -4,6 +4,7 @@ happening now from doorman-call.json (status.py), with texts (texts.log) mixed i
   ("note", text)  a small grey line (hung up, not answered)."""
 import json, os, re
 from datetime import datetime
+from . import reactions
 from .status import STATUS
 from .talkback import unweave
 
@@ -27,7 +28,7 @@ def past(messages, limit=200):
             continue
         out.append({"when": when, "line": parts[1], "number": pretty(parts[2]), "outcome": parts[3], "detail": parts[4],
                     "items": items(parts[3], parts[4]), "kind": "call"})
-    return sorted(out + texts(messages, limit), key=lambda e: e["when"])[-limit:]
+    return reactions.fold(sorted(out + texts(messages, limit), key=lambda e: e["when"])[-limit:])
 
 
 def texts(messages, limit=200):
