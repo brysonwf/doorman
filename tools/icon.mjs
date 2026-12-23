@@ -5,11 +5,11 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const WIDE = 94, FOLD = 138, FRONT = 170, HIGH = 30, LOW = 10;                  // where the slope begins and ends, and the two heights
-const CAMERA = { h: 470, z: 660, f: 563 };                          // upright picture: what stands up stays upright
+const CAMERA = { h: 482, z: 660, f: 563 };                          // upright picture: what stands up stays upright
 const n = (v) => v.toFixed(1);
 const see = ([x, h, z]) => {
   const k = CAMERA.f / (CAMERA.z - z);
-  return [128 + x * k, (CAMERA.h - h) * k - 312];
+  return [128 + x * k, (CAMERA.h - h) * k - 335.6];
 };
 const top = (z) => (z <= FOLD ? HIGH : HIGH + ((LOW - HIGH) * (z - FOLD)) / (FRONT - FOLD));
 const on = (x, z, up = 0) => [x, top(z) + up, z];                    // a point of the case's upper side
