@@ -17,6 +17,7 @@ install -m 644 "$here/packaging/doorman.service" "$p/usr/lib/systemd/user/doorma
 install -m 644 "$here/packaging/doorman.desktop" "$p/usr/share/applications/doorman.desktop"
 install -m 644 "$here/packaging/doorman-settings.desktop" "$p/usr/share/applications/doorman-settings.desktop"
 install -D -m 644 "$here/packaging/app.doorman.svg" "$p/usr/share/icons/hicolor/scalable/apps/app.doorman.svg"
+install -D -m 644 "$here/packaging/app.doorman-new.svg" "$p/usr/share/icons/hicolor/scalable/apps/app.doorman-new.svg"
 [ -d "$here/sounds" ] && install -m 644 "$here"/sounds/*.wav "$p/usr/share/doorman/sounds/" || true
 cat > "$p/DEBIAN/control" <<CTL
 Package: doorman

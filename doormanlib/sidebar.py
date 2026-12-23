@@ -1,5 +1,5 @@
 """The list side of Doorman's window: Messages, Contacts and Keypad. A narrow window (a phone) has tabs under them, as phone
-apps do; a wide one has two buttons at the top instead, and stays a desktop app."""
+apps do; a wide one has three buttons at the top instead, and stays a desktop app."""
 from gi.repository import Adw, Gtk, Pango
 from . import contacts, dialpad, history
 
@@ -23,13 +23,19 @@ class Sidebar(Gtk.Box):
         self.append(self.pages)
         self.tabs = Adw.ViewSwitcherBar(stack=self.pages)
         self.append(self.tabs)
-        self.buttons = [self._button("contacts", "avatar-default-symbolic", "Contacts"),
-                        self._button("keypad", "input-dialpad-symbolic", "Keypad")]
+        self.switch = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        for page, icon, hint in (("messages", "user-available-symbolic", "Messages"),
+                                 ("contacts", "avatar-default-symbolic", "Contacts"),
+                                 ("keypad", "input-dialpad-symbolic", "Keypad")):
+            self.switch.append(self._button(page, icon, hint))
 
     def _button(self, page, icon, hint):
-        """For a wide window's header: shows this page, and pressed again the messages."""
-        button = Gtk.ToggleButton(icon_name=icon, tooltip_text=hint)
-        button.connect("clicked", lambda b: self.pages.set_visible_child_name(page if b.get_active() else "messages"))
+        """For a wide window's header: shows this page."""
+        def show(_button):
+            self.pages.set_visible_child_name(page)
+            button.set_active(True)                   # pressed again: it stays on
+        button = Gtk.ToggleButton(icon_name=icon, tooltip_text=hint, active=page == "messages", width_request=46)
+        button.connect("clicked", show)
         self.pages.connect("notify::visible-child-name", lambda p, _w: button.set_active(p.get_visible_child_name() == page))
         return button
 
@@ -46,8 +52,7 @@ class Sidebar(Gtk.Box):
         """A phone shows the list alone: no conversation is marked as the open one there."""
         self.single = single
         self.tabs.set_reveal(single)
-        for button in self.buttons:
-            button.set_visible(not single)
+        self.switch.set_visible(not single)
         self.fill(*self.last)
 
     def _list(self):

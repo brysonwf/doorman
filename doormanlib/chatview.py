@@ -14,6 +14,8 @@ CSS = b"""
 .bubble.last { border-bottom-left-radius: 5px; }
 .bubble.you.last { border-bottom-left-radius: 18px; border-bottom-right-radius: 5px; }
 .picture { border-radius: 18px; }
+.mark { background: #e9e9eb; border-radius: 15px; padding: 2px 7px; font-size: 0.95em; border: 2px solid @window_bg_color; }
+.mark.dark { background: #3b3b3d; }
 .sent { font-size: 0.78em; font-weight: 600; opacity: 0.55; margin: 0 16px 8px 0; }
 .threads row { border-radius: 10px; }
 .dialed { font-size: 2em; font-weight: 300; }
@@ -84,24 +86,39 @@ def bubble(text, side, last=True, live=False, dark=False):
     return b
 
 
+def marked(widget, side, marks, dark):
+    """The reactions, on the upper corner of the message, towards the middle, as on an iPhone."""
+    over = Gtk.Overlay(child=widget, margin_top=17, halign=widget.get_halign())
+    signs = " ".join(dict.fromkeys(emoji for _who, emoji in marks))
+    sign = label(signs, "mark", *(["dark"] if dark else []))
+    sign.set_halign(Gtk.Align.START if side == "you" else Gtk.Align.END)
+    sign.set_valign(Gtk.Align.START)
+    inner = widget.get_margin_start() if side == "you" else widget.get_margin_end()
+    (sign.set_margin_start if side == "you" else sign.set_margin_end)(max(0, inner - 25))
+    sign.set_margin_top(-17)
+    over.add_overlay(sign)
+    return over
+
+
 def fill(box, calls, current, dark=False):
     """Rebuilds one conversation: its past calls and texts, then the call happening now."""
     while (child := box.get_first_child()):
         box.remove(child)
     if not calls and not current:
         box.append(label("No messages yet", "note"))
-    rows = [(c["when"], side, text) for c in calls for side, text in c["items"]]
-    for i, (when, side, text) in enumerate(rows):
+    rows = [(c["when"], side, text, c.get("marks")) for c in calls for side, text in c["items"]]
+    for i, (when, side, text, marks) in enumerate(rows):
         if not i or when - rows[i - 1][0] > PAUSE or when.date() != rows[i - 1][0].date():
             box.append(label(f"{history.day_label(when)} {history.clock(when)}", "stamp"))
         if side == "note":
             box.append(label(text, "note"))
             continue
         if text.startswith("file://"):
-            box.append(picture(text, side))
-            continue
-        after = rows[i + 1] if i + 1 < len(rows) else None
-        box.append(bubble(text, side, not after or after[1] != side or after[0] - when > PAUSE, dark=dark))
+            one = picture(text, side)
+        else:
+            after = rows[i + 1] if i + 1 < len(rows) else None
+            one = bubble(text, side, not after or after[1] != side or after[0] - when > PAUSE, dark=dark)
+        box.append(marked(one, side, marks, dark) if marks else one)
     if calls and calls[-1]["kind"] == "text" and rows[-1][1] == "you" and not current:
         box.append(label("Sent", "sent", xalign=1.0))
     for c in current:
