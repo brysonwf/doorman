@@ -108,7 +108,8 @@ function keys(x0, x1) {
     path([[x0 - 1.5, LOW, FRONT], [x1 + 0.5, LOW, FRONT], [x1 + 0.5, LOW - 9, FRONT], [x0 - 1.5, LOW - 9, FRONT]], fill("#54492f"))];
   SIGNS.forEach((sign, i) => {
     const l = x0 + i * wide, r = l + wide - 2, edge = top(FRONT);
-    out.push(path([[l, edge, end], [r, edge, end], [r, LOW - 6, end], [r - 1.5, LOW - 7.5, end], [l + 1.5, LOW - 7.5, end], [l, LOW - 6, end]], fill("url(#lip)")));
+    out.push(path([[l, edge, end], [r, edge, end], [r, LOW - 6, end],
+      [r - 1.5, LOW - 7.5, end], [l + 1.5, LOW - 7.5, end], [l, LOW - 6, end]], fill("url(#lip)")));
     out.push(path([...round(l, FOLD + 5, r, FRONT, 2).slice(0, 14).map(([x, z]) => on(x, z)), [r, edge, end], [l, edge, end]],
       fill("url(#key)")), line([[l + 1.5, edge, end], [r - 1.5, edge, end]], "#fff", 1.3, 0.6));
     for (const [dz, c, o] of [[1.2, "#fff", 0.55], [-1, "#5b606b", 0.45], [0, "#b5bac4", 1]])
