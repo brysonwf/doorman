@@ -24,4 +24,17 @@ check "goes on without it in the end" "$(cat "$T/heard")" closed
 
 rm "$T/card0/pcm3p/sub0/status"; s=$(date +%s); sh "$here/tools/duo2-incall.sh" play "$T/a.wav"; e=$(date +%s)
 check "no wait where the kernel does not tell" "$((e - s <= 1))" 1
+# a reply is said beside the recording, on a front end that is quiet, and its own output comes back after it
+mkdir -p "$T/card0/pcm5p/sub0" "$T/card0/pcm0p/sub0"; echo closed > "$T/card0/pcm0p/sub0/status"
+printf '#!/bin/sh\necho "$*" >> %s/mixer\n[ "$3" = cget ] && echo "  : values=on"\nexit 0\n' "$T" > "$T/bin/amixer"
+printf '#!/bin/sh\necho "$*" > %s/device\n' "$T" > "$T/bin/aplay"
+echo closed > "$T/card0/pcm5p/sub0/status"; sh "$here/tools/duo2-incall.sh" say "$T/a.wav"
+check "a reply has a front end of its own" "$(cut -d' ' -f3 "$T/device")" plughw:0,5
+check "the monitor's sound is back after it" "$(tail -1 "$T/mixer")" "-q -c 0 cset name=DISPLAY_PORT_RX Audio Mixer MultiMedia4 1"
+echo "state: RUNNING" > "$T/card0/pcm5p/sub0/status"; sh "$here/tools/duo2-incall.sh" say "$T/a.wav"
+check "or the speakers' when the monitor plays" "$(cut -d' ' -f3 "$T/device")" plughw:0,0
+# stopping a sound stops it: nothing plays on
+printf '#!/bin/sh\nexec sleep 7.31\n' > "$T/bin/aplay"
+sh "$here/tools/duo2-incall.sh" play "$T/a.wav" & p=$!; sleep 1; kill -TERM $p; wait $p
+check "a stopped greeting is silent" "$(pgrep -f 'sleep 7.31' | wc -l | tr -d ' ')" 0
 exit $fail

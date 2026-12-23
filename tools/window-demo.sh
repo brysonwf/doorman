@@ -18,7 +18,9 @@ printf '%s\n' \
  "$today 11:30:12	in	+15555550123	Running 10 min late, sorry!" \
  "$today 11:31:40	out	+15555550123	No problem, see you soon" \
  "$today 11:32:05	in	+15555550123	Great" \
- "$today 11:32:20	in	+15555550123	I will bring the boat keys 🚤" | tr -d '\r' > "$d/msgs/texts.log"
+ "$today 11:32:20	in	+15555550123	I will bring the boat keys 🚤" \
+ "$today 11:32:41	in	+15555550123	Liked “No problem, see you soon”" \
+ "$today 11:33:02	out	+15555550123	❤️ to “I will bring the boat keys 🚤”" | tr -d '\r' > "$d/msgs/texts.log"
 if [ "$mode" = live ]; then
   now=$(date +%s)
   printf '{"calls":[{"number":"+15555550188","line":"modem","stage":"recording","since":%s,"heard":"%s ⟦Great, I will be there at three⟧ perfect, see you then"}]}' "$((now - 12))" "$heard" > "$d/doorman-call.json"

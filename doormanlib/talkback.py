@@ -1,6 +1,6 @@
 """You type, Doorman says it to the caller it has on the line (`speak`: a local text-to-speech command).
 The window asks over the session bus: app.doorman, /app/doorman, app.doorman.Caller.Say(number, text)."""
-import os, re, subprocess, tempfile
+import os, re, subprocess, tempfile, time
 from gi.repository import Gio, GLib
 from .util import log, command
 
@@ -67,18 +67,24 @@ class TalkBack:
         except OSError as e:
             log(f"no voice: {e}")
             return os.remove(wav)
-        self.busy = True
+        self.busy, began = True, time.time()
 
         def over():
             self.busy = False
+            log(f"your reply to {self.s.calls[cid]['number']} was said" if cid in self.s.calls else "the caller hung up during your reply")
             if os.path.exists(wav):
                 os.remove(wav)
             self._next()
 
         def made(_pid, status):
             p.returncode = status
-            if status or not self.s.speak(cid, wav, over):
-                over()
+            if not status and self.s.speak(cid, wav, over):
+                return log(f"saying your reply, {time.time() - began:.1f} s after you sent it")
+            log(f"your reply was NOT said: {'no voice' if status else 'no caller on the line'}")
+            self.busy = False
+            if os.path.exists(wav):
+                os.remove(wav)
+            self._next()
         GLib.child_watch_add(GLib.PRIORITY_DEFAULT, p.pid, made)
 
 

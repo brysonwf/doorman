@@ -2,9 +2,9 @@
 Every live_seconds, the message recorded so far is copied, its WAV header fixed (the recorder only finishes it at
 the end) and run through the same local transcribe command; the text goes to $XDG_RUNTIME_DIR/doorman-live.txt
 (for any screen to show) and to one notification that keeps updating (live_notify)."""
-import os, shutil, struct, subprocess
+import os, shutil, struct, subprocess, time
 from gi.repository import GLib
-from .util import log, command
+from .util import log, command, wav_seconds
 
 RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
 LIVE_TEXT = os.path.join(RUN, "doorman-live.txt")
@@ -22,6 +22,13 @@ def fix_wav(path):
         f.write(data)
 
 
+def short_window(cmd, seconds):
+    """whisper.cpp always works through 30 s of sound, also for 3 s of speech; -ac cuts that (50 steps a second)."""
+    if os.path.basename(cmd[0]) not in ("whisper-cli", "whisper-cpp") or "-ac" in cmd or seconds > 24:
+        return cmd
+    return cmd + ["-ac", str(int(seconds * 50) + 256)]
+
+
 class Live:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -29,7 +36,7 @@ class Live:
     def start(self, c, wav):
         if not self.cfg.get("transcribe", "").strip() or not self.cfg.getboolean("live_transcript", fallback=True):
             return
-        c["live"] = GLib.timeout_add(int(self.cfg.getfloat("live_seconds", fallback=3) * 1000), self.tick, c, wav)
+        c["live"] = GLib.timeout_add(int(self.cfg.getfloat("live_seconds", fallback=2) * 1000), self.tick, c, wav)
 
     def tick(self, c, wav):
         if c.get("stage") != "recording":
@@ -41,8 +48,8 @@ class Live:
         shutil.copyfile(wav, snap)
         fix_wav(snap)
         try:
-            p = subprocess.Popen(command(self.cfg["transcribe"], file=snap, base=snap[:-4]), stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            cmd = short_window(command(self.cfg["transcribe"], file=snap, base=snap[:-4]), wav_seconds(snap) + 1)
+            p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError as e:
             log(f"live transcript did not start: {e}")
             return False
@@ -63,6 +70,8 @@ class Live:
                 os.remove(leftover)
         if not text or c.get("stage") != "recording":
             return
+        if not c.get("heard"):
+            log(f"live text: first words {time.time() - c['recorded']:.1f} s into the message")
         c["heard"] = text
         with open(LIVE_TEXT, "w") as f:
             f.write(f"{c['number']}: {text}\n")
