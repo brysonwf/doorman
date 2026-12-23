@@ -1,15 +1,15 @@
 // Doorman's icon: a 1980s answering machine as one 3D model, seen by one camera (every line has the same vanishing point).
 //   node tools/icon.mjs FOLDER   ->  app.doorman.svg (nothing new) and app.doorman-new.svg (its light is on)
-// Space: x to the right, h up, z towards you; the case is 240 wide and 170 deep, flat at the back, then sloping down.
+// Space: x to the right, h up, z towards you; the case is 188 wide and 170 deep, flat at the back, then sloping down.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const FOLD = 92, FRONT = 170, HIGH = 46, LOW = 17;                  // where the slope begins and ends, and the two heights
-const CAMERA = { h: 404, z: 630, f: 460 };                          // upright picture: what stands up stays upright
+const WIDE = 94, FOLD = 136, FRONT = 170, HIGH = 36, LOW = 22;                  // where the slope begins and ends, and the two heights
+const CAMERA = { h: 470, z: 660, f: 563 };                          // upright picture: what stands up stays upright
 const n = (v) => v.toFixed(1);
 const see = ([x, h, z]) => {
   const k = CAMERA.f / (CAMERA.z - z);
-  return [128 + x * k, (CAMERA.h - h) * k - 204];
+  return [131 + x * k, (CAMERA.h - h) * k - 311];
 };
 const top = (z) => (z <= FOLD ? HIGH : HIGH + ((LOW - HIGH) * (z - FOLD)) / (FRONT - FOLD));
 const on = (x, z, up = 0) => [x, top(z) + up, z];                    // a point of the case's upper side
@@ -33,12 +33,6 @@ const round = (x0, z0, x1, z1, r) => {
 };
 const circle = (x, z, r) => arc(x, z, r, r, 0, 2 * Math.PI, 36);
 const lay = (outline, look, up = 0) => path(outline.map(([x, z]) => on(x, z, up)), look);
-// a long outline that crosses the fold needs points along its sides
-const long = (x0, z0, x1, z1, r) => {
-  const o = round(x0, z0, x1, z1, r), right = [], left = [];
-  for (let z = z0 + r + 4; z < z1 - r; z += 4) { right.push([x1, z]); left.unshift([x0, z]); }
-  return [...o.slice(0, 14), ...right, ...o.slice(14), ...left];
-};
 
 const shade = (id, stops, across = false) =>
   `<linearGradient id="${id}" x1="0" y1="0" x2="${across ? 1 : 0}" y2="${across ? 0 : 1}">${stops
@@ -50,16 +44,16 @@ const defs = [
   shade("front", [[0, "#a8976f"], [1, "#857552"]]),
   shade("shell", [[0, "#4d5262"], [1, "#2f333e"]]), shade("label", [[0, "#fff6e0"], [1, "#f0dcae"]]),
   shade("key", [[0, "#d2d6dd"], [1, "#a6abb6"]]), shade("lip", [[0, "#8b909c"], [1, "#666b77"]]),
-  shade("grip", [[0, "#fffaf0"], [1, "#d9ccab"]], true), shade("ear", [[0, "#fffaf0"], [1, "#e0d4b6"]]),
+  shade("grip", [[0, "#fffaf0"], [1, "#e2d6b8"]]), shade("ear", [[0, "#fffaf0"], [1, "#e0d4b6"]]),
   spot("ground", [[0, "#000", 0.45], [1, "#000", 0]]), spot("glow", [[0, "#ff4a35", 0.42], [0.55, "#ff4a35", 0.26], [1, "#ff4a35", 0]]),
   spot("lit", [[0, "#ff7a63"], [0.55, "#ea3f2d"], [1, "#b3241a"]]), spot("dark", [[0, "#8a2a20"], [1, "#5a1610"]]),
 ].join("\n");
 
 function box() {
-  const w = 120, back = round(-w, 0, w, 60, 7).slice(0, 14);
+  const w = WIDE, back = round(-w, 0, w, 60, 7).slice(0, 14);
   const foot = [see([-w, 0, FRONT]), see([w, 0, FRONT])];
   return [
-    `<ellipse cx="128" cy="${n(foot[0][1] + 1)}" rx="127" ry="11" fill="url(#ground)"/>`,
+    `<ellipse cx="128" cy="${n(foot[0][1] + 1)}" rx="122" ry="11" fill="url(#ground)"/>`,
     path([[-w, LOW, FRONT], [w, LOW, FRONT], [w, 4, FRONT], [w - 4, 0, FRONT], [4 - w, 0, FRONT], [-w, 4, FRONT]], fill("url(#front)")),
     lay([...back, [w, FOLD], [-w, FOLD]], fill("url(#flat)")),
     lay([[-w, FOLD], [w, FOLD], [w, FRONT], [-w, FRONT]], fill("url(#slope)")),
@@ -97,7 +91,7 @@ function deck(x0, z0, x1, z1) {
 }
 
 function speaker(x0, x1) {
-  return Array.from({ length: 8 }, (_, i) => 12 + i * 10).flatMap((z) =>
+  return Array.from({ length: 6 }, (_, i) => 66 + i * 10).flatMap((z) =>
     [line([on(x0, z), on(x1, z)], "#9c8b66", 2.6), line([on(x0, z + 2.2), on(x1, z + 2.2)], "#fffaf0", 1.2)]);
 }
 
@@ -107,15 +101,15 @@ const SIGNS = [
 
 /** Four keys level with the case, bent over its front edge; their signs are pressed in, barely there. */
 function keys(x0, x1) {
-  const wide = (x1 - x0) / 4, end = FRONT + 2.5, out = [lay(round(x0 - 3, FOLD + 5, x1 + 2, FRONT, 3), fill("#7d7056")),
+  const wide = (x1 - x0) / 4, end = FRONT + 2.5, out = [lay(round(x0 - 3, FOLD + 3, x1 + 2, FRONT, 3), fill("#7d7056")),
     path([[x0 - 1.5, LOW, FRONT], [x1 + 0.5, LOW, FRONT], [x1 + 0.5, 1, FRONT], [x0 - 1.5, 1, FRONT]], fill("#54492f"))];
   SIGNS.forEach((sign, i) => {
     const l = x0 + i * wide, r = l + wide - 2, edge = top(FRONT);
     out.push(path([[l, edge, end], [r, edge, end], [r, 4, end], [r - 2, 2, end], [l + 2, 2, end], [l, 4, end]], fill("url(#lip)")));
-    out.push(path([...round(l, FOLD + 8, r, FRONT, 2).slice(0, 14).map(([x, z]) => on(x, z)), [r, edge, end], [l, edge, end]],
+    out.push(path([...round(l, FOLD + 5, r, FRONT, 2).slice(0, 14).map(([x, z]) => on(x, z)), [r, edge, end], [l, edge, end]],
       fill("url(#key)")), line([[l + 1.5, edge, end], [r - 1.5, edge, end]], "#fff", 1.3, 0.6));
     for (const [dz, c, o] of [[1.2, "#fff", 0.55], [-1, "#5b606b", 0.45], [0, "#b5bac4", 1]])
-      for (const part of sign) out.push(lay(part.map(([x, z]) => [(l + r) / 2 + x, 132 + dz + z * 1.15]), fill(c, o)));
+      for (const part of sign) out.push(lay(part.map(([x, z]) => [(l + r) / 2 + x, 155.500 + dz + z * 0.85]), fill(c, o)));
   });
   return out;
 }
@@ -128,31 +122,30 @@ function light(x, z, lit) {
     lay(arc(x - 1.2, z - 2, 3.6, 2, 0, 2 * Math.PI, 18), fill("#fff", lit ? 0.45 : 0.2))];
 }
 
-/** The receiver is one stiff piece: it lies on the flat part with one end and on the slope with the other. */
-function receiver(x) {
-  const ends = [[10, 46], [116, 156]], rest = ends.map(([a, b]) => [(a + b) / 2, top((a + b) / 2)]);
-  const base = (z) => rest[0][1] + ((rest[1][1] - rest[0][1]) * (z - rest[0][0])) / (rest[1][0] - rest[0][0]);
-  const slice = (outline, up, look) => path(outline.map(([px, z]) => [px, base(z) + up, z]), look);
+/** The receiver lies across the back, in its cradle; the tape begins under its front edge. */
+function receiver(z0, z1) {
+  const m = (z0 + z1) / 2, slice = (outline, up, look) => path(outline.map(([x, z]) => [x, HIGH + up, z]), look);
   const block = (outline, from, to, look) => {
     const out = [];
     for (let up = from; up < to; up += 1.2) out.push(slice(outline, up, fill(up < from + 3 ? "#85754f" : "#a39470")));
     return [...out, slice(outline, to, look)];
   };
-  const pad = ([a, b]) => round(x - 20, a, x + 20, b, 11), shine = round(x - 14, 14, x + 13, 20, 3);
-  return [lay(long(x - 25, 5, x + 25, 162, 12), fill("#cdbd95")), lay(long(x - 6, 14, x + 32, 160, 12), fill("#000", 0.16)),
-    ...block(pad(ends[0]), 1, 20, fill("url(#ear)")), slice(shine, 20, fill("#fff", 0.75)),
-    ...block(pad(ends[1]), 1, 20, fill("url(#ear)")), ...block(round(x - 12, 30, x + 12, 140, 5), 15, 27, fill("url(#grip)")),
-    slice(round(x - 8, 36, x - 4, 132, 2), 27, fill("#fff", 0.7))];
+  const pad = (x) => round(x - 22, z0, x + 22, z1, 12), side = WIDE - 26;
+  const shadow = lay(round(-side - 18, z0 + 8, side + 26, z1 + 9, 12), fill("#000", 0.24));
+  return [shadow, ...[-side, side].flatMap((x) => [...block(pad(x), 1, 20, fill("url(#ear)")),
+    slice(round(x - 15, z0 + 4, x + 15, z0 + 9, 2.5), 20, fill("#fff", 0.75))]),
+    ...block(round(-side - 10, m - 13, side + 10, m + 13, 7), 16, 29, fill("url(#grip)")),
+    slice(round(-side - 3, m - 9, side + 3, m - 5, 2), 29, fill("#fff", 0.75))];
 }
 
-/** The coiled cord: from the receiver over the front edge, down to the table and along it. */
-function cord(x) {
-  const way = [[x - 4, 22, 157], [x - 12, 20, 178], [x - 16, 2, 176], [x + 14, 2, 188], [x + 62, 2, 183]], points = [];
+/** The coiled cord: out of the receiver's left end, down beside the case and round its front corner. */
+function cord() {
+  const w = -WIDE, way = [[w + 8, HIGH + 8, 34], [w - 26, HIGH - 4, 50], [w - 4, 2, 140], [w - 22, 2, 194], [w + 44, 2, 180]], points = [];
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
   const at = (k) => { let row = way; while (row.length > 1) row = row.slice(1).map((p, i) => mix(row[i], p, k)); return row[0]; };
-  for (let i = 0; i <= 320; i++) {
-    const [px, h, z] = at(i / 320), a = (i / 320) * Math.PI * 2 * 15;
-    points.push([px + 3.8 * Math.cos(a), h + 3.6 + 3.6 * Math.sin(a), z]);
+  for (let i = 0; i <= 480; i++) {
+    const [px, h, z] = at(i / 480), a = (i / 480) * Math.PI * 2 * 22;
+    points.push([px + 3.4 * Math.cos(a), h + 3.4 + 3.4 * Math.sin(a), z]);
   }
   return [line(points, "#85754f", 3.8), line(points, "#efe3c6", 2)];
 }
@@ -162,7 +155,7 @@ const draw = (lit) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 
 <defs>
 ${defs}
 </defs>
-${[...box(), ...deck(-38, 9, 56, 82), ...speaker(69, 108), ...keys(-42, 82), ...light(101, 133, lit), ...cord(-82), ...receiver(-82)]
+${[...box(), ...deck(-78, 48, 34, 124), ...speaker(48, 82), ...keys(-83, 44), ...light(69, 153, lit), ...cord(), ...receiver(6, 50)]
     .filter(Boolean).join("\n")}
 </svg>
 `;
