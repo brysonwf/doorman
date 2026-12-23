@@ -4,7 +4,8 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const WIDE = 94, FOLD = 138, FRONT = 170, HIGH = 30, LOW = 10;                  // where the slope begins and ends, and the two heights
+// where the slope begins and ends, and the two heights: the front as thick as the hard drive's
+const WIDE = 94, FOLD = 138, FRONT = 170, HIGH = 42, LOW = 28;
 const CAMERA = { h: 482, z: 660, f: 563 };                          // upright picture: what stands up stays upright
 const n = (v) => v.toFixed(1);
 const see = ([x, h, z]) => {
@@ -43,6 +44,7 @@ const defs = [
   shade("flat", [[0, "#f3ead5"], [1, "#e4d8bc"]]), shade("slope", [[0, "#eee3c9"], [1, "#d6c7a4"]]),
   shade("front", [[0, "#a8976f"], [1, "#857552"]]),
   shade("shell", [[0, "#4d5262"], [1, "#2f333e"]]), shade("label", [[0, "#fff6e0"], [1, "#f0dcae"]]),
+  shade("chrome", [[0, "#aeb4c0"], [0.35, "#ffffff"], [1, "#6f7581"]]), shade("collar", [[0, "#f3ead5"], [0.4, "#d3c5a0"], [1, "#8b7b56"]]),
   shade("key", [[0, "#d2d6dd"], [1, "#a6abb6"]]), shade("lip", [[0, "#8b909c"], [1, "#666b77"]]),
   shade("top", [[0, "#f6eeda"], [1, "#fffaf0"]]), shade("front2", [[0, "#c9ba93"], [1, "#8b7b56"]]),
   spot("ground", [[0, "#000", 0.45], [1, "#000", 0]]), spot("glow", [[0, "#ff4a35", 0.42], [0.55, "#ff4a35", 0.26], [1, "#ff4a35", 0]]),
@@ -53,8 +55,9 @@ function box() {
   const w = WIDE, back = round(-w, 0, w, 60, 7).slice(0, 14);
   const foot = [see([-w, 0, FRONT]), see([w, 0, FRONT])];
   return [
-    `<ellipse cx="128" cy="${n(foot[0][1] + 1)}" rx="122" ry="11" fill="url(#ground)"/>`,
-    path([[-w, LOW, FRONT], [w, LOW, FRONT], [w, 2, FRONT], [w - 2, 0, FRONT], [2 - w, 0, FRONT], [-w, 2, FRONT]], fill("url(#front)")),
+    `<ellipse cx="128" cy="${n(foot[0][1] + 4)}" rx="122" ry="16" fill="url(#ground)"/>`,
+    path([[-w, LOW, FRONT], [w, LOW, FRONT], ...arc(w - 11, 11, 11, 11, 0, -Math.PI / 2, 8).map(([x, h]) => [x, h, FRONT]),
+      ...arc(11 - w, 11, 11, 11, -Math.PI / 2, -Math.PI, 8).map(([x, h]) => [x, h, FRONT])], fill("url(#front)")),
     lay([...back, [w, FOLD], [-w, FOLD]], fill("url(#flat)")),
     lay([[-w, FOLD], [w, FOLD], [w, FRONT], [-w, FRONT]], fill("url(#slope)")),
     line([on(-w + 1, FOLD), on(w - 1, FOLD)], "#fffdf6", 1.8), line([on(8 - w, 0.6), on(w - 8, 0.6)], "#fffdf6", 1.8),
@@ -102,10 +105,10 @@ const SIGNS = [
 /** Four keys level with the case, bent over its front edge; their signs are pressed in, barely there. */
 function keys(x0, x1) {
   const wide = (x1 - x0) / 4, end = FRONT + 2.5, out = [lay(round(x0 - 3, FOLD + 3, x1 + 2, FRONT, 3), fill("#7d7056")),
-    path([[x0 - 1.5, LOW, FRONT], [x1 + 0.5, LOW, FRONT], [x1 + 0.5, 1, FRONT], [x0 - 1.5, 1, FRONT]], fill("#54492f"))];
+    path([[x0 - 1.5, LOW, FRONT], [x1 + 0.5, LOW, FRONT], [x1 + 0.5, LOW - 9, FRONT], [x0 - 1.5, LOW - 9, FRONT]], fill("#54492f"))];
   SIGNS.forEach((sign, i) => {
     const l = x0 + i * wide, r = l + wide - 2, edge = top(FRONT);
-    out.push(path([[l, edge, end], [r, edge, end], [r, 5, end], [r - 1.5, 3.5, end], [l + 1.5, 3.5, end], [l, 5, end]], fill("url(#lip)")));
+    out.push(path([[l, edge, end], [r, edge, end], [r, LOW - 6, end], [r - 1.5, LOW - 7.5, end], [l + 1.5, LOW - 7.5, end], [l, LOW - 6, end]], fill("url(#lip)")));
     out.push(path([...round(l, FOLD + 5, r, FRONT, 2).slice(0, 14).map(([x, z]) => on(x, z)), [r, edge, end], [l, edge, end]],
       fill("url(#key)")), line([[l + 1.5, edge, end], [r - 1.5, edge, end]], "#fff", 1.3, 0.6));
     for (const [dz, c, o] of [[1.2, "#fff", 0.55], [-1, "#5b606b", 0.45], [0, "#b5bac4", 1]])
@@ -157,11 +160,17 @@ function receiver(z0, z1) {
     path(outline(edge, high), `fill="url(#top)" stroke="#a89770" stroke-width="1"`), line(at(edge + 1.5, high).slice(1, -1), "#fff", 1, 0.8)];
 }
 
-/** A cordless phone's chrome antenna, pushed in and folded flat along the top of the receiver; its tip looks out. */
+/**
+ * The antenna, pushed in: it lives inside the receiver, and only its tip looks out of the receiver's top end, through a collar
+ * moulded in the same piece. Drawn before the receiver, which hides where the collar begins.
+ */
 function antenna(z) {
-  const h = HIGH + 27, rod = (x0, x1, up, look, w, o) => line([[x0, h + up, z], [x1, h + up, z]], look, w, o);
-  return [rod(-68, 94, -2.4, "#5d4f30", 5, 0.35), rod(-74, -60, 0, "#2b2e36", 8), rod(-58, 40, 0, "#767c88", 5), rod(40, 92, 0, "#767c88", 3.8),
-    rod(-58, 40, 0.9, "#eef1f6", 2.2), rod(40, 92, 0.7, "#eef1f6", 1.6), rod(95, 96, 0, "#4a4e59", 7), rod(-73, -62, 1.6, "#7d8290", 1.4)];
+  const end = SIDE + 21, y = HIGH + 12, at = (x, up) => [x, y + up, z];
+  const tube = (x0, r0, x1, r1, look) => path([at(x0, r0), at(x1, r1), at(x1 + 1.2, r1 * 0.5), at(x1 + 1.2, -r1 * 0.5), at(x1, -r1), at(x0, -r0)], look);
+  const shine = (x0, r0, x1, r1, c, w, o) => line([at(x0, r0), at(x1, r1)], c, w, o);
+  return [tube(end + 9, 4, end + 14, 4, fill("url(#chrome)")), tube(end + 13, 5.6, end + 20, 5.2, fill("#3a3e49")),
+    shine(end + 14.5, 3, end + 19, 2.7, "#8d93a1", 1.5, 0.9), tube(end - 6, 11.5, end + 9, 7.5, fill("url(#collar)")),
+    shine(end - 6, 10.4, end + 8.4, 6.6, "#fffaf0", 2)];
 }
 
 const draw = (lit) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
@@ -169,7 +178,8 @@ const draw = (lit) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 
 <defs>
 ${defs}
 </defs>
-${[...box(), ...deck(-39, 46, 39, 122), ...speaker(-82, -52), ...speaker(52, 82), ...cups(4, 62), ...keys(-83, 44), ...light(69, 153, lit), ...receiver(6, 48), ...antenna(25)]
+${[...box(), ...deck(-39, 46, 39, 122),
+    ...speaker(-82, -52), ...speaker(52, 82), ...cups(4, 62), ...keys(-83, 44), ...light(69, 153, lit), ...antenna(27), ...receiver(6, 48)]
     .filter(Boolean).join("\n")}
 </svg>
 `;
