@@ -1,11 +1,12 @@
 """Cell calls through ModemManager (system D-Bus). Sounds go to/from the call with the `play` / `record` commands."""
 import os, subprocess, time
 from gi.repository import Gio, GLib
-from . import calllog
+from . import calllog, loud
 from .util import log, command, stop_procs
 
 MM = "org.freedesktop.ModemManager1"
 VOICE, CALL = MM + ".Modem.Voice", MM + ".Call"
+FOLDER = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
 RINGING_IN, ACTIVE, TERMINATED, INCOMING = 3, 4, 7, 1          # MMCallState / MMCallDirection
 
 
@@ -76,14 +77,19 @@ class ModemLine:
 
     def say(self, cid, path, done):
         """Your typed reply, while the caller is being recorded."""
-        self.play(cid, path, done, self.cfg["say"].strip() or self.cfg["play"])
+        def said():
+            new = os.path.join(FOLDER, "doorman-loud-" + os.path.basename(path))
+            if os.path.exists(new):
+                os.remove(new)
+            done()
+        self.play(cid, path, said, self.cfg["say"].strip() or self.cfg["play"])
 
     def play(self, cid, path, done, how=None):
         how = how or self.cfg["play"]
         if "{file}" in how and not os.path.exists(path):
             log(f"no sound at {path}; skipping it")
             return GLib.idle_add(lambda: done() and False)
-        self._spawn(cid, command(how, file=path), done)
+        self._spawn(cid, command(how, file=loud.copy(path, FOLDER)), done)
 
     def record(self, cid, path):
         self._spawn(cid, command(self.cfg["record"], file=path))
