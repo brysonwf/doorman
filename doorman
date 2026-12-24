@@ -23,7 +23,7 @@ def be_the_phone(cfg, screener, bus, people):
     except GLib.Error as e:
         return log(f"no session bus, so no ringing: {e.message}")
     talkback.TalkBack(screener, session)
-    mms.Watcher(session, screener.messages, screener.text)
+    mms.Watcher(session, screener.messages, screener.text, lambda: screener.notify("A picture you sent did not go out. Send it again."))
     calls = phone.Phone(lambda: app.update(), bus, session)
     app = callapp.CallApp(calls, screener, people.fresh, session, rings=not cfg["ring"].strip(), wake=cfg["wake"])
 
