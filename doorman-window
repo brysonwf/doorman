@@ -299,19 +299,24 @@ def main():
     ap.add_argument("--show", choices=("messages", "contacts", "keypad"), help="open on this page")
     ap.add_argument("--settings", action="store_true", help="only the settings (the control center opens this)")
     ap.add_argument("--dial", metavar="NUMBER", help="call this number")
+    ap.add_argument("--background", action="store_true",
+                    help="make the window ready without showing it (the desktop's autostart: the first opening is instant)")
     ap.add_argument("links", nargs="*", help="tel:NUMBER or sms:NUMBER")
     a = ap.parse_args()
     messages = os.path.expanduser(load_config(a.config)["messages"])
     app = Adw.Application(application_id="app.doorman.Settings" if a.settings else "app.doorman.Window",
                           flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
-    words = a.links + ([f"dial:{a.dial}"] if a.dial else []) + ([f"show:{a.show}"] if a.show else [])
+    words = a.links + ([f"dial:{a.dial}"] if a.dial else []) + ([f"show:{a.show}"] if a.show else []) \
+        + (["background:1"] if a.background else [])
 
     def activate(app, line):
         asked = [w for w in line.get_arguments()[1:] if ":" in w]
         if a.settings:
             win = settings.window(app, a.config)
         else:
-            win = app.get_active_window() or Window(app, messages, a.config)
+            win = (app.get_windows() or [None])[0] or Window(app, messages, a.config)
+            if "background:1" in asked:               # only made ready: it shows when it is asked for
+                return 0
             if a.size:
                 win.set_default_size(*map(int, a.size.split("x")))
             if not win.get_visible():
