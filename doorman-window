@@ -40,14 +40,17 @@ class Window(Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWindow):
         bar.append(self.stage)
         bar.append(self.button)
         self.bar = Gtk.Revealer(child=bar, transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
-        self.face = Adw.Avatar(size=30, halign=Gtk.Align.CENTER)
+        # Who it is: the picture and the name are ONE button, on the left where their messages are; it names or
+        # blocks the contact (Bryson 2026-12-24: no pencil beside it, and not in the middle).
+        self.face = Adw.Avatar(size=30)
         self.who = Gtk.Label(css_classes=["who"], ellipsize=3)
-        self.title = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=5, margin_bottom=5)
+        self.title = Gtk.Box(spacing=8)
         self.title.append(self.face)
         self.title.append(self.who)
-        self.pencil = Gtk.Button(icon_name="document-edit-symbolic", tooltip_text="Name or block this contact")
+        self.pencil = Gtk.Button(child=self.title, css_classes=["flat"])
         self.pencil.connect("clicked", self.rename)
-        talk = self.pane(self.title, self.scroll, self.pencil)
+        talk = self.pane(Gtk.Box(), self.scroll, None)
+        talk.header.pack_start(self.pencil)
         talk.add_bottom_bar(self.bar)
         self.phone = phone.Phone(lambda: self.refresh())
         self.callbar = callbar.CallBar(self.phone, self.people.name)
@@ -84,7 +87,19 @@ class Window(Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWindow):
         self.refresh()
         if not self.split.get_collapsed():
             self.set_focus(self.entry)
-        GLib.timeout_add(500, self.refresh)
+        GLib.timeout_add(500, self.tick)
+        self.connect("close-request", self.away)
+
+    def away(self, *_a):
+        """Closing only hides it: the program stays, so the next opening is there at once (it took 0.9 s to start, and
+        the splash another 1.5). `leave` (onescreen) and Quit still end it."""
+        self.set_visible(False)
+        return True
+
+    def tick(self):
+        if self.get_visible():                        # hidden: nothing to draw, nothing to read
+            self.refresh()
+        return True
 
     def fit(self, headers):
         """One screen at a time. On a phone's own screen the window buttons go too: the phone closes and switches apps."""
@@ -102,7 +117,8 @@ class Window(Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWindow):
         view, header = Adw.ToolbarView(content=content), Adw.HeaderBar(title_widget=title)
         header.set_show_start_title_buttons(not DESKTOP)
         header.set_show_end_title_buttons(not DESKTOP)
-        header.pack_end(button)
+        if button:
+            header.pack_end(button)
         view.add_top_bar(header)
         view.header = header
         return view
@@ -153,14 +169,15 @@ class Window(Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWindow):
         self.side.fill(self.talks, self.number)
         name = self.people.name(self.number) if self.number else "Doorman"
         self.who.set_text(name)
-        self.who.set_tooltip_text(self.number if self.number and name != "Me" else None)
+        self.pencil.set_tooltip_text(f"{self.number}: name or block this contact" if self.number and name != "Me"
+                                     else None)
         self.face.set_visible(bool(self.number))
         self.face.set_text(name)
         self.face.set_show_initials(name != self.number)
         held = any(history.pretty(c["number"]) == self.number for c in current)
         self.entry.set_placeholder_text("Doorman says this to them" if held else "Text Message")
         self.attach.set_visible(not held)
-        self.pencil.set_visible(bool(self.number))
+        self.pencil.set_sensitive(bool(self.number))
         self.dial.set_visible(bool(self.number) and any(ch.isdigit() for ch in self.number))
         chatview.fill(self.chat, dict(self.talks).get(self.number, []),
                       [c for c in current if history.pretty(c["number"]) == self.number],
@@ -297,6 +314,8 @@ def main():
             win = app.get_active_window() or Window(app, messages, a.config)
             if a.size:
                 win.set_default_size(*map(int, a.size.split("x")))
+            if not win.get_visible():
+                win.refresh()                         # it was put away: bring it up to date before it shows
             win.present()
             win.asked(asked)
         if a.screenshot:
