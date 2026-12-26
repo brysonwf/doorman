@@ -1,14 +1,13 @@
 # SIMs, carriers and the limits a Linux phone runs into (research 2026-12-16)
 
-Bryson 2026-12-16: "Do research across all Linux SIM services", "make sure we understand the limitations that we're
-pushing up against". Sources at the end; most carrier evidence is community reports (2020-2026), not carrier policy.
+Sources at the end; most carrier evidence is community reports (2020-2026), not carrier policy.
 
 ## The limits, in the order a call hits them
 1. **The carrier must let the phone on (IMEI approval).** AT&T and Verizon (and their MVNOs: Cricket, Visible, ...)
    check the phone's IMEI against approved-device lists and refuse or cripple unapproved phones; Librem 5 and
    PinePhone owners hit this on both. Moving a SIM from an approved phone to an unapproved one can be noticed later.
    T-Mobile and its MVNOs are the lenient ones: they may say "not compatible" yet still work.
-   **Our Duo, 12-16:** the Visible (Verizon) SIM was refused, cause "gprs-and-non-gprs-not-allowed" (EMM cause 7), with
+   **A Duo 2, 2026-12-16:** a Visible (Verizon) SIM was refused, cause "gprs-and-non-gprs-not-allowed" (EMM cause 7), with
    Verizon's other PLMNs marked forbidden. CONFIRMED 12-16: Visible's IMEI check says "Your phone isn't compatible
    with our network, Device: MICROSOFT SURFACE DUO 2". Verizon and its MVNOs are out for the Duo 2.
 2. **Calls need VoLTE.** US 3G is gone and 2G is mostly gone, so a call is VoLTE or nothing. The modem's IMS stack has
@@ -33,7 +32,7 @@ pushing up against". Sources at the end; most carrier evidence is community repo
 | Google Fi | T-Mobile only | calls, SMS, data; MMS broken | non-standard MMS |
 | Purism AweSIM / SIMple | US GSM | made for the Librem 5 | about $39-169/mo; check puri.sm |
 | AT&T, Cricket | AT&T | IMEI whitelist blocks unapproved phones | avoid for unapproved devices |
-| Verizon, Visible | Verizon | Librem 5 blocked; our Duo refused | avoid unless the IMEI is approved |
+| Verizon, Visible | Verizon | Librem 5 blocked; a Duo 2 refused | avoid unless the IMEI is approved |
 | JMP.chat | VoIP (XMPP + SIP) | real US/CA number on any Linux phone | no carrier limits; SIP calls (minute caps reported) |
 | SIP (voip.ms etc.) | VoIP | Doorman's SIP line works today | forward Google Voice / any number to it |
 
