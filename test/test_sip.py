@@ -2,7 +2,7 @@
 """SIP line end to end with real calls: baresip (Doorman's SIP phone) registers to an Asterisk PBX, Asterisk places calls.
 Needs, on the same machine (run as root for `asterisk -rx`): asterisk running with a PJSIP endpoint for the account, and
 baresip with the ctrl_tcp, menu, aufile, g711 and account modules. Skipped unless DOORMAN_SIP_ACCOUNT is set, e.g.
-  DOORMAN_SIP_ACCOUNT='<sip:1002@127.0.0.1>;auth_pass=SECRET' DOORMAN_SIP_ENDPOINT=PJSIP/1002 python3 test/test_sip.py"""
+  DOORMAN_SIP_ACCOUNT='<sip:1002@127.0.0.1>;auth_pass=SECRET' DOORMAN_SIP_ENDPOINT=1002 python3 test/test_sip.py"""
 import json, os, subprocess, sys, tempfile, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))

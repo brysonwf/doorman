@@ -2,7 +2,7 @@
 
 contacts.json (next to doorman.conf): {"(555) 555-0142": {"name": "Marina"}, "(555) 555-0177": {"auto": true}}.
 Whoever calls or texts is added by itself ("auto"), so nobody's history gets lost; an entry with a name is one the owner
-made. The two are shown apart."""
+made. It may also have "email", "address", "notes" and "blocked"."""
 import json, os, re
 from .history import pretty
 
@@ -46,12 +46,29 @@ class Contacts:
             self.people.update((n, {"auto": True}) for n in new)
             self.save()
 
+    def entry(self, number):
+        self.fresh(number)
+        return dict(self.people.get(number, {}))
+
+    def edit(self, number, fields):
+        """Sets these fields (name, email, address, notes); an empty one goes. Without a name it counts as added by itself."""
+        before = self.entry(number)
+        entry = {k: v for k, v in before.items() if k not in fields and k != "auto"}
+        entry.update((k, " ".join(v.split())) for k, v in fields.items() if v.strip())
+        if not entry.get("name"):
+            entry["auto"] = True
+        if entry != before:
+            self.people[number] = entry
+            self.save()
+
+    def add(self, number):
+        """The owner wants to write to or call this one."""
+        if number not in self.people:
+            self.edit(number, {})
+
     def rename(self, number, name):
         """An empty name: back to one that was added by itself."""
-        name = " ".join(name.split())
-        kept = {"blocked": True} if self.blocked(number) else {}
-        self.people[number] = kept | ({"name": name} if name else {"auto": True})
-        self.save()
+        self.edit(number, {"name": name})
 
     def block(self, number, on):
         entry = self.people.setdefault(number, {"auto": True})
@@ -73,13 +90,16 @@ class Contacts:
             name = next((v for k, v in fields if k == "FN"), "").replace("\\,", ",")
             for number in [pretty(re.sub(r"[^0-9+]", "", v)) for k, v in fields if k == "TEL"]:
                 if name and number:
-                    self.people[number] = {"name": name} | ({"blocked": True} if self.people.get(number, {}).get("blocked") else {})
+                    entry = self.people.setdefault(number, {})
+                    entry["name"] = name
+                    entry.pop("auto", None)
                     count += 1
         self.save()
         return count
 
-    def name(self, number):
-        return self.people.get(number, {}).get("name") or ("Me" if number and number == self.me else number)
+    def name(self, number, given=True):
+        """given=False: without the name the owner gave."""
+        return given and self.people.get(number, {}).get("name") or ("Me" if number and number == self.me else number)
 
     def named(self, number):
         return bool(self.people.get(number, {}).get("name"))

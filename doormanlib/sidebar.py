@@ -1,7 +1,17 @@
-"""The list side of Doorman's window: Messages, Contacts and Keypad. A narrow window (a phone) has tabs under them, as phone
-apps do; a wide one has three buttons at the top instead, and stays a desktop app."""
+"""The list side of Doorman's window: everybody, by the newest call or text or by name. Whoever calls or texts becomes a contact
+by itself, so contacts are only another order of the same list. The search box also takes a new number: Enter makes it a
+contact and opens its conversation, to write or to call (Bryson 2026-12-25: no keypad, no New message button)."""
+import re
 from gi.repository import Adw, Gtk, Pango
-from . import contacts, dialpad, history
+from . import contacts, history, texts
+
+ORDERS = ("recent", "name")
+
+
+def typed_number(text):
+    """The number in the search box as the conversations have it, or None: it is a name, or too short to write to."""
+    digits = re.sub(r"\D", "", text)
+    return history.pretty(texts.dialable(text)) if len(digits) >= 3 and re.fullmatch(r"[\d\s()+.-]+", text) else None
 
 
 def line(text, *classes, **more):
@@ -9,58 +19,54 @@ def line(text, *classes, **more):
 
 
 class Sidebar(Gtk.Box):
-    def __init__(self, people, opened, call, write):
-        """opened(number): the owner chose this conversation. call, write: the Keypad's two buttons."""
+    def __init__(self, people, opened, write, order="recent", ordered=lambda order: None):
+        """opened(number): the owner chose this conversation. write(number): the same, to write to it at once.
+        ordered(order): the owner chose this order."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
-        self.people, self.opened, self.last, self.single = people, opened, ([], None), False
-        self.pages = Adw.ViewStack(vexpand=True)
-        self.talks, self.book = self._list(), self._list()
-        self.search, self.find = self._page("messages", "Messages", "user-available-symbolic", self.talks), \
-            self._page("contacts", "Contacts", "avatar-default-symbolic", self.book)
-        self.keys = dialpad.Dialpad(people, call, write)
-        room = Gtk.ScrolledWindow(child=self.keys, hscrollbar_policy=Gtk.PolicyType.NEVER)       # a low window scrolls
-        self.pages.add_titled_with_icon(room, "keypad", "Keypad", "input-dialpad-symbolic")
-        self.append(self.pages)
-        self.tabs = Adw.ViewSwitcherBar(stack=self.pages)
-        self.append(self.tabs)
-        self.switch = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
-        for page, icon, hint in (("messages", "user-available-symbolic", "Messages"),
-                                 ("contacts", "avatar-default-symbolic", "Contacts"),
-                                 ("keypad", "input-dialpad-symbolic", "Keypad")):
-            self.switch.append(self._button(page, icon, hint))
+        self.people, self.opened, self.write, self.last, self.single = people, opened, write, ([], None), False
+        self.talks = Gtk.ListBox(css_classes=["navigation-sidebar", "threads"])
+        self.talks.connect("row-activated", lambda _b, row: self.choose(row))
+        self.search = Gtk.SearchEntry(placeholder_text="Name or number", hexpand=True)
+        self.search.connect("search-changed", lambda _e: self.fill(*self.last))
+        self.search.connect("activate", self.enter)
+        self.order = Gtk.DropDown.new_from_strings(["Recent", "Name"])
+        self.order.set_tooltip_text("Sort by")
+        self.sort(order)
+        self.order.connect("notify::selected", lambda *_: (ordered(ORDERS[self.order.get_selected()]), self.fill(*self.last)))
+        top = Gtk.Box(spacing=8, margin_start=12, margin_end=12, margin_top=4, margin_bottom=8)
+        top.append(self.search)
+        top.append(self.order)
+        self.append(top)
+        self.append(Gtk.ScrolledWindow(child=self.talks, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER))
 
-    def _button(self, page, icon, hint):
-        """For a wide window's header: shows this page."""
-        def show(_button):
-            self.pages.set_visible_child_name(page)
-            button.set_active(True)                   # pressed again: it stays on
-        button = Gtk.ToggleButton(icon_name=icon, tooltip_text=hint, active=page == "messages", width_request=46)
-        button.connect("clicked", show)
-        self.pages.connect("notify::visible-child-name", lambda p, _w: button.set_active(p.get_visible_child_name() == page))
-        return button
+    def sort(self, order):
+        self.order.set_selected(ORDERS.index(order) if order in ORDERS else 0)
 
-    def _page(self, name, title, icon, rows):
-        search = Gtk.SearchEntry(placeholder_text="Search", margin_start=12, margin_end=12, margin_top=4, margin_bottom=8)
-        search.connect("search-changed", lambda _e: self.fill(*self.last))
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        page.append(search)
-        page.append(Gtk.ScrolledWindow(child=rows, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        self.pages.add_titled_with_icon(page, name, title, icon)
-        return search
+    def choose(self, row):
+        if row.new:
+            self.begin(row.number)
+        else:
+            self.opened(row.number)
+
+    def begin(self, number):
+        self.people.add(number)
+        self.search.set_text("")
+        self.write(number)
+
+    def enter(self, _entry):
+        """Enter in the search box: the number typed there, else the first one found."""
+        text = self.search.get_text().strip()
+        self.fill(*self.last)
+        row = self.talks.get_row_at_index(0)
+        if text and row:
+            self.begin(typed_number(text) or row.number)
 
     def set_single(self, single):
         """A phone shows the list alone: no conversation is marked as the open one there."""
         self.single = single
-        self.tabs.set_reveal(single)
-        self.switch.set_visible(not single)
         self.fill(*self.last)
 
-    def _list(self):
-        box = Gtk.ListBox(css_classes=["navigation-sidebar", "threads"])
-        box.connect("row-activated", lambda _b, row: self.opened(row.number))
-        return box
-
-    def _row(self, number, second, side=None):
+    def _row(self, number, second, side=None, new=False):
         name = self.people.name(number)
         picture = Adw.Avatar(size=44, text=name, show_initials=name != number, valign=Gtk.Align.CENTER)
         top = Gtk.Box(spacing=6)
@@ -76,25 +82,37 @@ class Sidebar(Gtk.Box):
         box.append(picture)
         box.append(words)
         row = Gtk.ListBoxRow(child=box)
-        row.number = number
+        row.number, row.new = number, new
         return row
+
+    def everyone(self, talks):
+        """[(number, its calls and texts)]: the conversations, and the contacts that have none yet, in the chosen order."""
+        having = dict(talks)
+        rows = [*talks, *((n, []) for n in self.people.listed() if n not in having and n != self.people.me)]
+        if ORDERS[self.order.get_selected()] == "name":
+            rows.sort(key=lambda r: (self.people.name(r[0]) == r[0], self.people.name(r[0]).lower()))
+        return rows
 
     def fill(self, talks, chosen):
         self.last = (talks, chosen)
-        wanted, person = (e.get_text().strip().lower() for e in (self.search, self.find))
+        wanted = self.search.get_text().strip().lower()
+        typed = typed_number(wanted)
+        digits = re.sub(r"\D", "", wanted) if typed else None
         self.talks.remove_all()
-        self.book.remove_all()
-        for number, entries in talks:
+        rows = self.everyone(talks)
+        if typed and typed not in dict(rows):
+            self.talks.append(self._row(typed, "New message", new=True))
+        for number, entries in rows:
             said = " ".join(text for e in entries for _side, text in e["items"])
-            if wanted and wanted not in f"{self.people.name(number)} {number} {said}".lower():
+            if wanted and wanted not in f"{self.people.name(number)} {number} {said}".lower() and number != typed \
+                    and not (digits and digits in re.sub(r"\D", "", number)):
                 continue
-            when = entries[-1]["when"]
-            day = history.day_label(when)
-            row = self._row(number, contacts.last_line(entries[-1]), history.clock(when) if day == "Today" else day)
+            second, side = number if self.people.named(number) else "Added automatically", None
+            if entries:
+                when = entries[-1]["when"]
+                day = history.day_label(when)
+                second, side = contacts.last_line(entries[-1]), history.clock(when) if day == "Today" else day
+            row = self._row(number, "Blocked" if self.people.blocked(number) else second, side)
             self.talks.append(row)
             if number == chosen and not self.single:
                 self.talks.select_row(row)
-        for number in self.people.listed():
-            if number != self.people.me and person in f"{self.people.name(number)} {number}".lower():
-                self.book.append(self._row(number, "Blocked" if self.people.blocked(number) else
-                                           number if self.people.named(number) else "Added automatically"))

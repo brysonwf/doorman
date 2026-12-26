@@ -111,6 +111,9 @@ class ContactsTest(unittest.TestCase):
                             "END:VCARD\r\nBEGIN:VCARD\r\nFN:No Number\r\nEND:VCARD\r\n")
         self.assertEqual((count, c.name("(555) 555-0123")), (2, "Sam Rivers"))
         self.assertTrue(c.blocked("(555) 555-0111"))
+        c.edit("(555) 555-0123", {"email": " sam@example.com ", "notes": ""})
+        c.rename("(555) 555-0123", "Sam")                                  # the other fields stay
+        self.assertEqual(c.entry("(555) 555-0123"), {"name": "Sam", "email": "sam@example.com"})
         c.me = "(555) 555-0199"
         self.assertEqual(c.name("(555) 555-0199"), "Me")
 
@@ -166,12 +169,20 @@ class WindowTest(unittest.TestCase):
     def test_window_draws_live_and_idle(self):
         phone = ["--size", "538x709"]
         for mode, *more in (["live"], ["idle"], ["settings"], ["idle", *phone], ["idle", *phone, "--show", "contacts"],
-                            ["idle", *phone, "--show", "keypad"]):
+                            ["idle", *phone, "--show", "keypad"], ["contact"], ["contact", *phone]):
             png = os.path.join(tempfile.mkdtemp(), f"{mode}.png")
             env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
             subprocess.run(["sh", os.path.join(HERE, "..", "tools", "window-demo.sh"), png, mode, *more], env=env,
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
             self.assertGreater(os.path.getsize(png), 10000)
+
+    def test_using_it(self):
+        env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+        env |= {"XDG_RUNTIME_DIR": tempfile.mkdtemp(), "ADW_DISABLE_PORTAL": "1", "GDK_DEBUG": "no-portals"}
+        for size in ("820x620", "538x709"):
+            done = subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1280x1024x24", "dbus-run-session", "--", "python3",
+                                   os.path.join(HERE, "use_window.py"), size], env=env, capture_output=True, text=True, timeout=90)
+            self.assertIn("all good", done.stdout, done.stdout + done.stderr)
 
     def test_the_window_moves_to_the_screen_in_use(self):
         d = tempfile.mkdtemp()
