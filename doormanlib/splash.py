@@ -47,7 +47,12 @@ def wrap(content, name):
     tap = Gtk.GestureClick()
     tap.connect("pressed", gone)                  # a tap: away at once
     box.add_controller(tap)
-    GLib.timeout_add(SHOW_MS, fade)
+
+    def shown(*_a):                               # counted from when it is SEEN: the window may be made ready hidden
+        if not state.get("timed"):
+            state["timed"] = True
+            GLib.timeout_add(SHOW_MS, fade)
+    box.connect("map", shown)
     return overlay
 
 

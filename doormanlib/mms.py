@@ -34,8 +34,11 @@ def parts(folder, props, stamp):
 
 
 class Watcher:
-    def __init__(self, bus, messages, arrived):
-        self.bus, self.messages, self.arrived, self.done = bus, messages, arrived, set()
+    def __init__(self, bus, messages, arrived, failed):
+        """arrived(number, words); failed(): one of yours did not get out. mmsd-tng tries for three hours before it says so."""
+        self.bus, self.messages, self.arrived, self.failed, self.done = bus, messages, arrived, failed, set()
+        bus.signal_subscribe(None, MESSAGE, "PropertyChanged", None, None, Gio.DBusSignalFlags.NONE,
+                             lambda _b, _s, path, _i, _n, args: self.changed(path, *args.unpack()))
         bus.signal_subscribe(None, SERVICE, "MessageAdded", None, None, Gio.DBusSignalFlags.NONE,
                              lambda _b, _s, service, _i, _n, args: self.take(*args.unpack()))
         bus.signal_subscribe("org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged", None, MMS,
@@ -59,7 +62,15 @@ class Watcher:
                 self._call(path, SERVICE, "GetMessages", lambda messages: [self.take(*m) for m in messages])
         self._call("/org/ofono/mms", "org.ofono.mms.Manager", "GetServices", services)
 
+    def changed(self, path, name, value):
+        if (name.lower(), value) == ("status", "sending_failed") and path not in self.done:
+            self.done.add(path)
+            log("picture message: not sent")
+            self.failed()
+            self._call(path, MESSAGE, "Delete")               # or it would be told again at the next start
+
     def take(self, path, props):
+        self.changed(path, "status", props.get("Status"))
         if props.get("Status") == "sent":
             return self._call(path, MESSAGE, "Delete")        # one of yours; it is in the conversation
         if props.get("Status") != "received" or path in self.done:
