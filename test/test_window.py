@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """doorman-window: reading calls.log into chat items, and (with GTK 4 + libadwaita + xvfb-run) drawing the window.
 Run: python3 test/test_window.py"""
-import os, shutil, subprocess, sys, tempfile, unittest
+import os, shutil, subprocess, sys, tempfile, unittest, unittest.mock
 from datetime import datetime, timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -127,6 +127,16 @@ class PictureMessageTest(unittest.TestCase):
         self.assertEqual(found, [f"file://{d}/pictures/x_1.jpg", "Look at this"])
         with open(f"{d}/pictures/x_1.jpg", "rb") as f:
             self.assertEqual(f.read(), b"JPEGDATA")
+
+    def test_a_picture_that_did_not_go_out_is_told_once(self):
+        told, bus = [], unittest.mock.Mock()
+        watcher = mms.Watcher(bus, "/nowhere", None, lambda: told.append(1))
+        bus.call.reset_mock()
+        watcher.changed("/m/1", "status", "sent")
+        self.assertEqual(told, [])
+        watcher.changed("/m/1", "status", "sending_failed")
+        watcher.take("/m/1", {"Status": "sending_failed"})
+        self.assertEqual((told, [c.args[1:4] for c in bus.call.call_args_list]), ([1], [("/m/1", mms.MESSAGE, "Delete")]))
 
 
 @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run, GTK 4 and libadwaita")

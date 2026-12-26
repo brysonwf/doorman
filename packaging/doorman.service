@@ -4,7 +4,7 @@ After=pipewire.service
 
 [Service]
 ExecStart=/usr/bin/doorman
-Restart=on-failure
+Restart=always
 RestartSec=10
 
 [Install]
