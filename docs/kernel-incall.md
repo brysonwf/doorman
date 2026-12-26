@@ -1,7 +1,9 @@
 # Kernel work: in-call playback + record on the Duo 2 (Linux 7, OpenDuo)
 
-Bryson 2026-12-16: "no take on the kernel" (instead of SIP-only screening); "we want 7 linux support" = build it on the
-Linux 7 kernel OpenDuo ships (7.3.4 + kernel/patches), written so it could go upstream.
+**Status:** works. Tested on a real cell call on 2026-12-18: the caller hears the greeting, and their words are recorded and written
+as text. The patches are made by `tools/kernel/voice-step*.py` on OpenDuo's kernel (7.3.4) and are only in our own test build.
+**Left:** get them into OpenDuo's default kernel; until then a phone on the stock kernel has no sound for Doorman in cell calls.
+The notes below are the design and the log of how it got there; the newest results are at the end.
 
 ## Why
 On OpenDuo, cell call audio runs microphone -> ADSP vocproc (CVP) -> modem; "no audio data crosses Linux"
@@ -11,7 +13,8 @@ On OpenDuo, cell call audio runs microphone -> ADSP vocproc (CVP) -> modem; "no 
 ## What OpenDuo has (patches 0086-0110, the postmarketOS q6voice series + fixes)
 - MVM: `VSS_IMVM_CMD_CREATE_PASSIVE_CONTROL_SESSION` (0x110FF) named "default modem voice" + dual control.
 - CVP: a full vocproc on the codec DMA ports, attached to MVM; `q6mvm_start`.
-- No CVS session: "A passive CVS session does not exist on this modem and is not used" (docs/hardware/audio.md).
+- No CVS session: "A passive CVS session does not exist on this modem and is not used" (docs/hardware/audio.md). A call on
+  12-18 showed that there is one while a call is up.
 
 ## What Qualcomm's kernels add (techpack/audio dsp/q6voice.c, msm-pcm-routing)
 - CVS passive control session with the same name ("default modem voice"), opened while the call is up.
@@ -30,12 +33,6 @@ On OpenDuo, cell call audio runs microphone -> ADSP vocproc (CVP) -> modem; "no 
   session, which suggests OpenDuo's missing passive CVS is a timing / naming / CVD 2.3 detail, not a firmware limit.
 - Copies of mixer_paths.xml, audio_platform_info.xml, audio_policy_configuration.xml: surface-duo-windows
   artifacts/local/duo2/stock-audio/ (local only, not committed: vendor files).
-
-## Blocker found 2026-12-16: the Duo's USB data is dead
-Android reports the cable as "AC powered", USB link DISCONNECTED, on two cables and after a reboot: D+/D- no longer
-talk (USB 3 lanes were already bad, hardware README). OpenDuo boots by fastboot over USB (surface-duo-windows
-boot-debian.sh on branch worktree-duo2-debian), so no OpenDuo and no kernel testing until the port is repaired.
-Wi-Fi adb still works in Android (over the home network). Phone is not rooted.
 
 ## Design (2026-12-16, from OpenDuo's tree + LineageOS android_kernel_qcom_sm8350 techpack/audio)
 Build tree: tools/kernel/setup-build.sh (WSL, ~/duo2k): v7.3.4 + OpenDuo's 149 patches apply cleanly.
@@ -57,7 +54,7 @@ Build tree: tools/kernel/setup-build.sh (WSL, ~/duo2k): v7.3.4 + OpenDuo's 149 p
 ## Step status (2026-12-16)
 - Step 1 DONE + on the phone: branch `voice` in ~/duo2k/linux (tools/kernel/voice-step1.py): q6cvs_session_create /
   q6cvs_playback / q6cvs_record, tried right after q6mvm_start; dmesg "voice: passive CVS session open|no passive CVS".
-  Waiting for a call (Duo needs a working SIM; the tray still held the Italian card on 12-16).
+  Seen in a real call on 12-18: the session opens (below).
 - Step 2 (AFE pseudo-ports), details from LineageOS sm8350 techpack q6afe.c / apr_audio-v2.h:
   ids VOICE_RECORD_RX 0x8003 (caller), VOICE_RECORD_TX 0x8004 (our mic), VOICE_PLAYBACK_TX 0x8005 (into the call);
   config AFE_PARAM_ID_PSEUDO_PORT_CONFIG 0x00010219 = {u32 version=1 (AFE_API_VERSION_PSEUDO_PORT_CONFIG), u16 bit_width
@@ -83,31 +80,16 @@ Build tree: tools/kernel/setup-build.sh (WSL, ~/duo2k): v7.3.4 + OpenDuo's 149 p
 - WARNING from OpenDuo's VoiceCall.conf: opening the legacy CS-Voice ("default modem voice") session during a call
   reset the phone. Our code only opens the session of the path in use (VoiceMMode1 = "11C05000"); never set the
   CS-Voice Incall controls.
-- Test (needs a working line): duo2-try the voice branch, call the Duo, answer, then on the phone:
+- How to test: duo2-try the voice branch, call the Duo, answer, then on the phone:
   `sh duo2-incall.sh play greeting.wav` (caller hears it?) and `sh duo2-incall.sh record /tmp/msg.wav` (caller's voice?),
   dmesg for "voice: passive CVS session open".
 
-## Plan
-1. Phone on the 2026-12-15 preview. During a live call, try the CVS passive session by name (a test module or a debugfs
-   hook in q6voice): does it exist once the modem has started the call? (OpenDuo may have tried only before a call.)
-2. If yes: add q6cvs playback/record commands + the three AFE pseudo-ports (q6afe, q6dsp-lpass-ports) + DAIs and routes
-   (q6routing) + UCM verbs, so PipeWire sees "Voice Playback" and "Voice Record" devices during calls.
-3. Build in WSL on downstairsHP (OpenDuo kernel/ build steps), install on the Duo with OpenDuo's kernel fallback
-   (a kernel that does not come up falls back by itself), test on real calls.
-4. Doorman: `play` / `record` commands point at those devices; send the patches to OpenDuo upstream.
-
-Risks: the modem may own the stream (no passive CVS on this firmware); then option B is a DSP-side mix via the CVP
-(less likely to exist). Tests need real calls (another phone, or Google Voice in a browser: see the 2026-12-18 notes).
-
-## Live-call test 2026-12-18 (Tello line, kernel 7.3.4-duo2-duo2-voice via duo2-try)
+## First live call, 2026-12-18 (kernel 7.3.4-duo2-duo2-voice via duo2-try)
 - Google Voice (PC, nobody talking) called the Duo: Doorman picked up in 1 s, greeting 14 s (its full length: the
   playback ran to the end), recorded 32 s, saved. dmesg: `voice: passive CVS session open (path 6, handle 256)` and
   `(path 7, handle 257)`: **the passive CVS session exists on this firmware during a call** (the big unknown).
-- The recording is digital silence (peak 9 of 32767): not conclusive (the caller end was a silent room through Google
-  Voice's noise suppression). Nobody listened for the greeting.
-- NEXT (needs a person): Bryson calls from his phone, listens for the greeting, talks after the beep; then check the
-  WAV level. If the greeting is silent: check which path (6 or 7) the call uses and that the Incall Music switch of
-  THAT path is set (duo2-incall.sh sets VoiceMMode1); dmesg for CVS playback start errors.
+- The recording was digital silence and nobody listened for the greeting, so this call did not settle it. The next one did, with
+  the helper switching both paths.
 - Also: the normal (non-try) kernel has no Incall controls ("amixer: Cannot find the given element"): the voice
   patches must reach OpenDuo's default kernel before Doorman works after a plain reboot.
 
