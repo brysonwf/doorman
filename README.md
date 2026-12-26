@@ -45,7 +45,7 @@ Several at once: `lines = modem, sip`.
 The latest release, [v0.2.0](https://github.com/brysonwf/doorman/releases), is only the answering machine. For the whole phone app,
 build the packages (Debian 13, Mobian; on the phone or any Linux with `dpkg-deb`):
 
-    sh tools/package/build-deb.sh 0.3.0
+    sh tools/package/build-deb.sh 0.4.0
     sudo apt install ./dist/doorman_*.deb ./dist/doorman-phone_*.deb
     sudo apt install ./dist/doorman-surface-duo2_*.deb        # Surface Duo 2 only: its call sound
 
@@ -68,8 +68,8 @@ caller and record them, Doorman then needs in-call playback and recording in the
 real cell line, but it is not in OpenDuo's kernel yet; see [docs/kernel-incall.md](docs/kernel-incall.md). Other Qualcomm phones
 need the same kind of work. SIP lines need nothing special.
 
-**Known problem (Duo 2):** OpenDuo's call sound service can notice an answered call late. Doorman waits up to 15 seconds for the sound
-before it speaks. The fix is one line in `duo2-callaudio`: connect to `notify::state` instead of `state-changed`.
+**Call sound that starts late (Duo 2):** OpenDuo's call sound service noticed an answered call late, so Doorman waits up to 15
+seconds for the sound before it speaks. OpenDuo fixed this on 2026-12-24; an older OpenDuo still needs the wait.
 
 ## How it works
 
@@ -83,6 +83,7 @@ before it speaks. The fix is one line in `duo2-callaudio`: connect to `notify::s
     python3 test/test_doorman.py      # the answering machine, against a fake ModemManager (python-dbusmock)
     python3 test/test_callapp.py      # ringing, the lock screen's interface, talking back, blocking
     python3 test/test_window.py       # history, contacts, picture messages, the window
+    python3 test/test_loud.py         # a quiet greeting made louder for a cell call
     python3 test/test_reactions.py    # "Liked ..." texts become an emoji on the message
     python3 test/test_sip.py          # real SIP calls from an Asterisk PBX (see its docstring)
     sh test/test_incall.sh            # the Duo 2: the greeting waits for the call's sound path
