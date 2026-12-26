@@ -1,6 +1,7 @@
 #!/bin/sh
 # Shows doorman-window with sample calls and texts (555 numbers) and one live call, then saves a screenshot.
-# Usage: tools/window-demo.sh OUT.png [live|idle|settings|contact] [more options of doorman-window]   (needs GTK 4 + libadwaita; xvfb-run when there is no display)
+# Usage: tools/window-demo.sh OUT.png [live|idle|settings|contact] [more options of doorman-window]
+# Needs GTK 4 + libadwaita, and xvfb-run when there is no display.
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd); out=$(realpath -m "$1"); mode=${2:-live}; [ $# -lt 2 ] || shift 2; [ $# -gt 0 ] || set --
 d=$(mktemp -d); export XDG_RUNTIME_DIR=$d ADW_DISABLE_PORTAL=1 GTK_USE_PORTAL=0 GDK_DEBUG=no-portals
