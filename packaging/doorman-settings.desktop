@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Doorman
+Name=Doorman Settings
 Comment=Call screening: who rings through, and what Doorman tells you
 Exec=doorman-window --settings
 Icon=app.doorman

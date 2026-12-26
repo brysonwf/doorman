@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""test_window.py: uses the real window as its owner does (needs a display). use_window.py WIDTHxHEIGHT -> "all good"."""
+"""test_window.py: uses the real window as its owner does (needs a display). use_window.py -> "all good"."""
 import importlib.machinery, importlib.util, json, os, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 loader = importlib.machinery.SourceFileLoader("window", os.path.join(HERE, "..", "doorman-window"))
 window = importlib.util.module_from_spec(importlib.util.spec_from_loader("window", loader))
 loader.exec_module(window)
-from gi.repository import Adw, GLib  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 home = tempfile.mkdtemp()
 conf, log = os.path.join(home, "doorman.conf"), os.path.join(home, "texts.log")
@@ -32,6 +32,16 @@ def at_bottom(win):
     return adj.get_value() + adj.get_page_size() >= adj.get_upper() - 2
 
 
+def buttons(widget):
+    """The window buttons in it that can be seen."""
+    found = [widget] if isinstance(widget, Gtk.WindowControls) and widget.get_mapped() and not widget.get_empty() else []
+    child = widget.get_first_child()
+    while child:
+        found += buttons(child)
+        child = child.get_next_sibling()
+    return found
+
+
 def names(win):
     rows, i = [], 0
     while (row := win.side.talks.get_row_at_index(i)):
@@ -42,7 +52,6 @@ def names(win):
 
 def use(app):
     win = window.Window(app, home, conf)
-    win.set_default_size(*map(int, sys.argv[1].split("x")))
     wait(.5)                                                    # made ready in the background, shown later
     win.present()
     win.split.set_show_content(True)
@@ -58,7 +67,6 @@ def use(app):
     with open(log, "a") as f:
         f.write("2026-12-17 09:30:00\tin\t+15555550142\tThe newest\n")
     win.refresh()
-    win.scroll.to_bottom()
     win.present()
     wait()
     assert at_bottom(win), "opened again: at the newest message"
@@ -85,12 +93,24 @@ def use(app):
     with open(os.path.join(home, "contacts.json")) as f:
         assert json.load(f)["(555) 555-0123"] == {"name": "Marina", "email": "dock@example.com"}
 
-    win.nav.push(Adw.NavigationPage(title="Settings", child=win.pane(None, window.settings.page(conf), None)))
+    win.settings()
     wait()
     assert len(app.get_windows()) == 1 and win.nav.get_visible_page().get_title() == "Settings"
     win.open("(555) 555-0142")
     wait()
     assert win.nav.get_visible_page().get_tag() == "home" and at_bottom(win)
+
+    size = (win.get_width(), win.get_height())                  # without a window manager GTK's frame takes 5 of it on each side
+    assert size in ((420, 840), (410, 830)) and not win.get_resizable(), size
+    assert not buttons(win), "no minimize, maximize or close"
+    win.is_active, win.shown_at = lambda: True, 0
+    window.phoneshape.again(win)                                # the icon, while it is in front
+    wait()
+    assert not win.get_visible()
+    win.is_active = lambda: False
+    window.phoneshape.again(win)
+    wait()
+    assert win.get_visible() and at_bottom(win)
     print("all good", flush=True)
     os._exit(0)
 

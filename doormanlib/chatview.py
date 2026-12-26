@@ -133,6 +133,7 @@ class Follow(Gtk.ScrolledWindow):
         self.held, adj = True, self.get_vadjustment()
         adj.connect("changed", lambda _a: GLib.idle_add(self.settle, priority=GLib.PRIORITY_HIGH_IDLE))
         adj.connect("value-changed", self.moved)
+        self.connect("map", lambda _w: self.to_bottom())             # it comes into sight: at the newest message
 
     def moved(self, adj):
         self.held = adj.get_value() + adj.get_page_size() >= adj.get_upper() - 2

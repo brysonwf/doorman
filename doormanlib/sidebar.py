@@ -23,16 +23,16 @@ class Sidebar(Gtk.Box):
         """opened(number): the owner chose this conversation. write(number): the same, to write to it at once.
         ordered(order): the owner chose this order."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
-        self.people, self.opened, self.write, self.last, self.single = people, opened, write, ([], None), False
+        self.people, self.opened, self.write, self.last = people, opened, write, []
         self.talks = Gtk.ListBox(css_classes=["navigation-sidebar", "threads"])
         self.talks.connect("row-activated", lambda _b, row: self.choose(row))
         self.search = Gtk.SearchEntry(placeholder_text="Name or number", hexpand=True)
-        self.search.connect("search-changed", lambda _e: self.fill(*self.last))
+        self.search.connect("search-changed", lambda _e: self.fill(self.last))
         self.search.connect("activate", self.enter)
         self.order = Gtk.DropDown.new_from_strings(["Recent", "Name"])
         self.order.set_tooltip_text("Sort by")
         self.sort(order)
-        self.order.connect("notify::selected", lambda *_: (ordered(ORDERS[self.order.get_selected()]), self.fill(*self.last)))
+        self.order.connect("notify::selected", lambda *_: (ordered(ORDERS[self.order.get_selected()]), self.fill(self.last)))
         top = Gtk.Box(spacing=8, margin_start=12, margin_end=12, margin_top=4, margin_bottom=8)
         top.append(self.search)
         top.append(self.order)
@@ -56,15 +56,10 @@ class Sidebar(Gtk.Box):
     def enter(self, _entry):
         """Enter in the search box: the number typed there, else the first one found."""
         text = self.search.get_text().strip()
-        self.fill(*self.last)
+        self.fill(self.last)
         row = self.talks.get_row_at_index(0)
         if text and row:
             self.begin(typed_number(text) or row.number)
-
-    def set_single(self, single):
-        """A phone shows the list alone: no conversation is marked as the open one there."""
-        self.single = single
-        self.fill(*self.last)
 
     def _row(self, number, second, side=None, new=False):
         name = self.people.name(number)
@@ -93,8 +88,8 @@ class Sidebar(Gtk.Box):
             rows.sort(key=lambda r: (self.people.name(r[0]) == r[0], self.people.name(r[0]).lower()))
         return rows
 
-    def fill(self, talks, chosen):
-        self.last = (talks, chosen)
+    def fill(self, talks):
+        self.last = talks
         wanted = self.search.get_text().strip().lower()
         typed = typed_number(wanted)
         digits = re.sub(r"\D", "", wanted) if typed else None
@@ -112,7 +107,4 @@ class Sidebar(Gtk.Box):
                 when = entries[-1]["when"]
                 day = history.day_label(when)
                 second, side = contacts.last_line(entries[-1]), history.clock(when) if day == "Today" else day
-            row = self._row(number, "Blocked" if self.people.blocked(number) else second, side)
-            self.talks.append(row)
-            if number == chosen and not self.single:
-                self.talks.select_row(row)
+            self.talks.append(self._row(number, "Blocked" if self.people.blocked(number) else second, side))
