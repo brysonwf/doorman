@@ -63,13 +63,3 @@ def page(path):
     book.add(cards)
     out.add(book)
     return out
-
-
-def window(app, path):
-    win = Adw.PreferencesWindow(application=app, title="Doorman Settings", default_width=520, default_height=560,
-                                search_enabled=False)
-    win.add(page(path))
-    win.present()
-    return win
-
-

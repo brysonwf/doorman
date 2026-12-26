@@ -25,7 +25,8 @@ ModemManager, and on a computer with a SIP line.
   import a `.vcf` file.
 - **Messages as text:** with a speech-to-text command such as [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`transcribe`).
   Then only the text is kept, unless `keep_audio = yes`.
-- **The window** follows its width: a phone app, one page at a time, when narrow; list and conversation side by side when wide.
+- **The window** is a phone, one page at a time, on a big monitor too: 420 x 840 there, without window buttons. Its icon opens it,
+  and closes it when it is in front; so do Ctrl+W and Alt+F4.
 
 With the `doorman-phone` package it takes the place of GNOME Calls and Chatty. It answers to `org.gnome.Calls` on the session bus,
 so the lock screen's call card, the keys that silence a ring and the ringtone setting keep working.
@@ -88,7 +89,7 @@ seconds for the sound before it speaks. OpenDuo fixed this on 2026-12-24; an old
     python3 test/test_sip.py          # real SIP calls from an Asterisk PBX (see its docstring)
     sh test/test_incall.sh            # the Duo 2: the greeting waits for the call's sound path
 
-`tools/window-demo.sh OUT.png idle --size 538x709` draws the window with sample data.
+`tools/window-demo.sh OUT.png idle` draws the window with sample data.
 
 ## Also here
 
