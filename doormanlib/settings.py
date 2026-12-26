@@ -65,12 +65,6 @@ def page(path):
     return out
 
 
-def dialog(parent, path):
-    box = Adw.PreferencesDialog(title="Settings")
-    box.add(page(path))
-    box.present(parent)
-
-
 def window(app, path):
     win = Adw.PreferencesWindow(application=app, title="Doorman Settings", default_width=520, default_height=560,
                                 search_enabled=False)

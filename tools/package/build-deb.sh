@@ -11,6 +11,7 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 p=$tmp/doorman
 install -d "$p/DEBIAN" "$p/usr/lib/doorman" "$p/usr/bin" "$p/usr/lib/systemd/user" "$p/usr/share/applications" "$p/usr/share/doorman/sounds"
 cp -r "$here/doorman" "$here/doorman-window" "$here/doormanlib" "$p/usr/lib/doorman/"; rm -rf "$p/usr/lib/doorman/doormanlib/__pycache__"
+chmod 755 "$p/usr/lib/doorman/doorman" "$p/usr/lib/doorman/doorman-window" # git may not say so
 ln -s ../lib/doorman/doorman "$p/usr/bin/doorman"; ln -s ../lib/doorman/doorman-window "$p/usr/bin/doorman-window"
 install -m 755 "$here/packaging/doorman-switch" "$p/usr/bin/doorman-switch"
 install -m 644 "$here/packaging/doorman.service" "$p/usr/lib/systemd/user/doorman.service"

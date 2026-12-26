@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""test_window.py: uses the real window as its owner does (needs a display). use_window.py WIDTHxHEIGHT -> "all good"."""
+import importlib.machinery, importlib.util, json, os, sys, tempfile, time
+HERE = os.path.dirname(os.path.abspath(__file__))
+loader = importlib.machinery.SourceFileLoader("window", os.path.join(HERE, "..", "doorman-window"))
+window = importlib.util.module_from_spec(importlib.util.spec_from_loader("window", loader))
+loader.exec_module(window)
+from gi.repository import Adw, GLib  # noqa: E402
+
+home = tempfile.mkdtemp()
+conf, log = os.path.join(home, "doorman.conf"), os.path.join(home, "texts.log")
+with open(conf, "w") as f:
+    f.write(f"[doorman]\nmessages = {home}\n")
+with open(log, "w") as f:
+    for i in range(60):
+        f.write(f"2026-12-17 08:{i:02d}:00\tin\t+15555550142\tMessage {i}, long enough to need a second line in the bubble\n")
+    f.write("2026-12-16 08:00:00\tin\t+15555550111\tcall me on 555 555 0123\n")
+with open(os.path.join(home, "contacts.json"), "w") as f:
+    json.dump({"(555) 555-0142": {"name": "Zoe"}, "(555) 555-0177": {"name": "Adam"}}, f)
+
+
+def wait(seconds=0.8):
+    until = time.time() + seconds
+    while time.time() < until:
+        GLib.MainContext.default().iteration(False)
+        time.sleep(.002)
+
+
+def at_bottom(win):
+    adj = win.scroll.get_vadjustment()
+    assert adj.get_upper() > adj.get_page_size() * 2, "the conversation should be long"
+    return adj.get_value() + adj.get_page_size() >= adj.get_upper() - 2
+
+
+def names(win):
+    rows, i = [], 0
+    while (row := win.side.talks.get_row_at_index(i)):
+        rows.append(win.people.name(row.number))
+        i += 1
+    return rows
+
+
+def use(app):
+    win = window.Window(app, home, conf)
+    win.set_default_size(*map(int, sys.argv[1].split("x")))
+    wait(.5)                                                    # made ready in the background, shown later
+    win.present()
+    win.split.set_show_content(True)
+    wait(2)
+    assert at_bottom(win), "opens at the newest message"
+    win.scroll.get_vadjustment().set_value(100)
+    win.chat.append(window.chatview.label("later", "note"))
+    wait()
+    assert win.scroll.get_vadjustment().get_value() == 100, "the owner scrolled up: it stays there"
+    win.close()
+    wait()
+    assert not win.get_visible()
+    with open(log, "a") as f:
+        f.write("2026-12-17 09:30:00\tin\t+15555550142\tThe newest\n")
+    win.refresh()
+    win.scroll.to_bottom()
+    win.present()
+    wait()
+    assert at_bottom(win), "opened again: at the newest message"
+
+    assert names(win) == ["Zoe", "(555) 555-0111", "Adam"], names(win)
+    win.side.order.set_selected(1)
+    assert names(win) == ["Adam", "Zoe", "(555) 555-0111"], names(win)
+    assert window.config.load_config(conf)["sort"] == "name"
+
+    win.side.search.set_text("5555550123")                      # somebody's message has it too: that is not who is meant
+    win.side.search.emit("activate")
+    wait()
+    assert win.number == "(555) 555-0123" and win.split.get_show_content(), win.number
+    assert "(555) 555-0123" in win.people.people and win.side.search.get_text() == "" and win.dial.get_visible()
+
+    win.pencil.emit("clicked")
+    wait()
+    card = win.inner.get_visible_page().card
+    card.rows["name"].set_text("Marina")
+    card.rows["email"].set_text("dock@example.com")
+    win.inner.pop()
+    wait()
+    assert win.who.get_text() == "Marina", win.who.get_text()
+    with open(os.path.join(home, "contacts.json")) as f:
+        assert json.load(f)["(555) 555-0123"] == {"name": "Marina", "email": "dock@example.com"}
+
+    win.nav.push(Adw.NavigationPage(title="Settings", child=win.pane(None, window.settings.page(conf), None)))
+    wait()
+    assert len(app.get_windows()) == 1 and win.nav.get_visible_page().get_title() == "Settings"
+    win.open("(555) 555-0142")
+    wait()
+    assert win.nav.get_visible_page().get_tag() == "home" and at_bottom(win)
+    print("all good", flush=True)
+    os._exit(0)
+
+
+def begin(app):
+    try:
+        use(app)
+    except BaseException:
+        import traceback
+        traceback.print_exc()
+        os._exit(1)
+
+
+app = Adw.Application(application_id="app.doorman.Test")
+app.connect("activate", begin)
+app.run([])
