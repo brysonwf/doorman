@@ -19,6 +19,7 @@ DEFAULTS = {
     "play": "pw-play {file}",                                  # modem: sound to the caller
     "say": "",                   # modem: a typed reply while the caller is recorded; nothing: the same as play
     "record": "pw-record --channels 1 {file}",                 # modem: the caller's voice to a file
+    "sort": "recent",            # the window's list: recent, or name
     "ring": "",                  # nothing: the phone's own ringtone (feedbackd); or a command of yours
     "wake": "",                  # lights a dark screen when a call rings
     "notify": "yes",             # yes, nothing (off), or a command with {text}

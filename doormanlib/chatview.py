@@ -18,9 +18,6 @@ CSS = b"""
 .mark.dark { background: #3b3b3d; }
 .sent { font-size: 0.78em; font-weight: 600; opacity: 0.55; margin: 0 16px 8px 0; }
 .threads row { border-radius: 10px; }
-.dialed { font-size: 2em; font-weight: 300; }
-.dialpad .key { min-width: 76px; min-height: 76px; font-size: 1.6em; }
-.dialpad .key.pickup { background: #34c759; color: white; }
 .threads .preview { font-size: 0.9em; opacity: 0.6; }
 .threads .when { font-size: 0.82em; opacity: 0.55; }
 .threads row:selected { background: #0a84ff; color: white; }
@@ -126,6 +123,29 @@ def fill(box, calls, current, dark=False):
         turns = talkback.unweave(c.get("heard", "")) or [("them", "...")]
         for side, text in turns + ([("them", "...")] if turns[-1][0] == "you" else []):
             box.append(bubble(text, side, live=side == "them", dark=dark))
+
+
+class Follow(Gtk.ScrolledWindow):
+    """Scrolls to the newest message and stays there while the messages get their height: they have none yet when they are
+    added, nor while the window is hidden. The owner scrolling up lets go of it."""
+    def __init__(self, child):
+        super().__init__(child=child, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.held, adj = True, self.get_vadjustment()
+        adj.connect("changed", lambda _a: GLib.idle_add(self.settle, priority=GLib.PRIORITY_HIGH_IDLE))
+        adj.connect("value-changed", self.moved)
+
+    def moved(self, adj):
+        self.held = adj.get_value() + adj.get_page_size() >= adj.get_upper() - 2
+
+    def settle(self):
+        if self.held:
+            adj = self.get_vadjustment()
+            adj.set_value(adj.get_upper())
+        return False
+
+    def to_bottom(self):
+        self.held = True
+        self.settle()
 
 
 def since_text(since):

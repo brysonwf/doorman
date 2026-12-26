@@ -18,12 +18,14 @@ ModemManager, and on a computer with a SIP line.
 
 ## What it does
 
-- **Calls:** dial, answer, decline, mute, speaker, keypad, a second call (hold and switch), missed calls, `tel:` links.
+- **Calls:** dial (type the number in the search box), answer, decline, mute, speaker, keys during a call,
+  a second call (hold and switch), missed calls, `tel:` links.
 - **Texts and picture messages:** one conversation per person, search, `sms:` links.
-- **Contacts:** name, block, import a `.vcf` file.
+- **Contacts:** whoever calls or texts is added by itself; one list, by newest or by name. Name, email, address, notes, block,
+  import a `.vcf` file.
 - **Messages as text:** with a speech-to-text command such as [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`transcribe`).
   Then only the text is kept, unless `keep_audio = yes`.
-- **The window** follows its width: a phone app with tabs at the bottom when narrow, list and conversation side by side when wide.
+- **The window** follows its width: a phone app, one page at a time, when narrow; list and conversation side by side when wide.
 
 With the `doorman-phone` package it takes the place of GNOME Calls and Chatty. It answers to `org.gnome.Calls` on the session bus,
 so the lock screen's call card, the keys that silence a ring and the ringtone setting keep working.

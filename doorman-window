@@ -10,11 +10,9 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, GObject, Gtk
-from doormanlib import callbar, chatview, contacts, history, onescreen, phone, settings, sidebar, splash, texts
-from doormanlib.ask import ask
+from gi.repository import Adw, Gio, GLib, Gtk
+from doormanlib import callbar, chatview, config, contacts, history, onescreen, person, phone, settings, sidebar, splash, texts
 from doormanlib.compose import Composer
-from doormanlib.config import load_config, DEFAULT_PATH
 from doormanlib.status import STATUS
 
 TAKE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "doorman-take")   # same file as doorman --take
@@ -27,12 +25,12 @@ class Window(Composer, Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWind
     def __init__(self, app, messages, conf):
         super().__init__(application=app, title="Doorman", default_width=820, default_height=620)
         self.set_size_request(320, 300)
-        self.messages, self.conf, self.seen, self.number, self.talks = messages, conf, None, None, []
+        self.messages, self.conf, self.seen, self.number, self.talks, self.calling = messages, conf, None, None, [], False
         self.people = contacts.Contacts(os.path.join(os.path.dirname(conf), "contacts.json"))
         chatview.load_css()
         self.chat = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_top=6, margin_bottom=12)
         clamp = Adw.Clamp(maximum_size=640, child=self.chat)
-        self.scroll = Gtk.ScrolledWindow(child=clamp, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.scroll = chatview.Follow(clamp)
         self.stage = Gtk.Label(xalign=0.5, wrap=True, css_classes=["dim-label"])
         self.button = Gtk.Button(label="Pick up", css_classes=["pickup", "pill"])
         self.button.connect("clicked", self.pick_up)
@@ -41,15 +39,15 @@ class Window(Composer, Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWind
         bar.append(self.stage)
         bar.append(self.button)
         self.bar = Gtk.Revealer(child=bar, transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
-        # Who it is: the picture and the name are ONE button, on the left where their messages are; it names or
-        # blocks the contact (Bryson 2026-12-24: no pencil beside it, and not in the middle).
+        # Who it is: the picture and the name are ONE button, on the left where their messages are; it opens
+        # their contact page (Bryson 2026-12-24: no pencil beside it, and not in the middle; 12-25: no question box).
         self.face = Adw.Avatar(size=30)
         self.who = Gtk.Label(css_classes=["who"], ellipsize=3)
         self.title = Gtk.Box(spacing=8)
         self.title.append(self.face)
         self.title.append(self.who)
         self.pencil = Gtk.Button(child=self.title, css_classes=["flat"])
-        self.pencil.connect("clicked", self.rename)
+        self.pencil.connect("clicked", self.contact)
         talk = self.pane(Gtk.Box(), self.scroll, None)
         talk.header.pack_start(self.pencil)
         talk.add_bottom_bar(self.bar)
@@ -61,29 +59,25 @@ class Window(Composer, Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWind
         self.dial.connect("clicked", lambda _b: self.phone.dial(texts.dialable(self.number)))
         talk.header.pack_end(self.dial)
         gear = Gtk.Button(icon_name="emblem-system-symbolic", tooltip_text="Settings")
-        gear.connect("clicked", lambda _b: settings.dialog(self, self.conf))
-        self.side = sidebar.Sidebar(self.people, self.open, lambda n: self.asked([f"dial:{n}"]), self.start)
-        name = Adw.WindowTitle(title="Messages")
-        self.side.pages.connect("notify::visible-child-name", lambda pages, _p: name.set_title(
-            pages.get_page(pages.get_visible_child()).get_title()))
-        top = Gtk.Box(halign=Gtk.Align.CENTER)         # a phone: the page's name; wide: the three buttons
-        top.append(name)
-        top.append(self.side.switch)
-        self.side.switch.bind_property("visible", name, "visible",
-                                       GObject.BindingFlags.INVERT_BOOLEAN | GObject.BindingFlags.SYNC_CREATE)
-        left = self.pane(top, self.side, gear)
-        new = Gtk.Button(icon_name="mail-message-new-symbolic", tooltip_text="New message")
-        new.connect("clicked", self.new)
-        left.header.pack_start(new)
+        gear.connect("clicked", lambda _b: self.nav.push(Adw.NavigationPage(
+            title="Settings", child=self.pane(None, settings.page(self.conf), None))))
+        self.side = sidebar.Sidebar(self.people, self.open, self.start, config.load_config(conf)["sort"],
+                                    lambda order: config.write(conf, "sort", order))
+        left = self.pane(Adw.WindowTitle(title="Doorman"), self.side, gear)
+        # Pages inside the window, each with a back arrow: a contact over the conversation, the settings over everything
+        self.inner, self.nav = Adw.NavigationView(), Adw.NavigationView()
+        self.inner.add(Adw.NavigationPage(child=talk, title="Conversation", tag="home"))
+        self.inner.connect("popped", self.contact_left)
         self.split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(child=left, title="Doorman"),
-                                             content=Adw.NavigationPage(child=talk, title="Conversation"),
+                                             content=Adw.NavigationPage(child=self.inner, title="Conversation"),
                                              min_sidebar_width=300, max_sidebar_width=340)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 600sp"))      # a phone: one at a time
         narrow.add_setter(self.split, "collapsed", True)
         sized = Adw.BreakpointBin(child=self.split, width_request=320, height_request=300)
         sized.add_breakpoint(narrow)
         self.split.connect("notify::collapsed", lambda *_: self.fit((left.header, talk.header)))
-        self.toasts = Adw.ToastOverlay(child=sized)
+        self.nav.add(Adw.NavigationPage(child=sized, title="Doorman", tag="home"))
+        self.toasts = Adw.ToastOverlay(child=self.nav)
         (self.set_child if DESKTOP else self.set_content)(splash.wrap(self.toasts, "Doorman"))
         self.refresh()
         if not self.split.get_collapsed():
@@ -94,8 +88,15 @@ class Window(Composer, Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWind
     def away(self, *_a):
         """Closing only hides it: the program stays, so the next opening is there at once (it took 0.9 s to start, and
         the splash another 1.5). `leave` (onescreen) and Quit still end it."""
+        self.home()
         self.set_visible(False)
         return True
+
+    def home(self):
+        """Back to the list and the conversation, from the settings or a contact."""
+        for view in (self.inner, self.nav):
+            if view.get_visible_page().get_tag() != "home":
+                view.pop_to_tag("home")
 
     def tick(self):
         if self.get_visible():                        # hidden: nothing to draw, nothing to read
@@ -153,11 +154,13 @@ class Window(Composer, Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWind
             callers = [history.pretty(c["number"]) for c in current] + ([mine] if mine else [])
             self.people.seen([e["number"] for e in past] + callers)
             self.talks = contacts.threads(past)
-            if callers and self.number not in callers:            # someone is calling: show that conversation
-                self.number = callers[-1]
+            if callers and not (self.calling and self.number in callers):       # someone is calling: show that conversation
+                self.number = self.number if self.number in callers else callers[-1]
+                self.home()
                 self.split.set_show_content(True)
             elif self.number is None and self.talks:
                 self.number = self.talks[0][0]
+            self.calling = bool(callers)
             self.draw(current)
         taken = os.path.exists(TAKE)
         self.bar.set_reveal_child(bool(current))
@@ -170,29 +173,27 @@ class Window(Composer, Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWind
         self.side.fill(self.talks, self.number)
         name = self.people.name(self.number) if self.number else "Doorman"
         self.who.set_text(name)
-        self.pencil.set_tooltip_text(f"{self.number}: name or block this contact" if self.number and name != "Me"
-                                     else None)
+        self.pencil.set_tooltip_text(f"{self.number}: open this contact" if self.number else None)
         self.face.set_visible(bool(self.number))
         self.face.set_text(name)
         self.face.set_show_initials(name != self.number)
         held = any(history.pretty(c["number"]) == self.number for c in current)
         self.entry.set_placeholder_text("Doorman says this to them" if held else "Text Message")
         self.attach.set_visible(not held)
-        self.pencil.set_sensitive(bool(self.number))
-        self.dial.set_visible(bool(self.number) and any(ch.isdigit() for ch in self.number))
+        real = bool(self.number) and any(ch.isdigit() for ch in self.number)       # not "unknown"
+        self.pencil.set_sensitive(real)
+        self.dial.set_visible(real)
         chatview.fill(self.chat, dict(self.talks).get(self.number, []),
                       [c for c in current if history.pretty(c["number"]) == self.number],
                       Adw.StyleManager.get_default().get_dark())
-        self.entry.set_sensitive(bool(self.number) and any(ch.isdigit() for ch in self.number))
-        GLib.idle_add(self.to_bottom)
+        self.entry.set_sensitive(real)
+        self.scroll.to_bottom()
 
     def open(self, number):
+        self.home()
         self.number = number
         self.draw()
         self.split.set_show_content(True)
-
-    def new(self, _button):
-        ask(self, "New message", "To this number:", "Number", "", self.start)
 
     def start(self, number):
         if any(ch.isdigit() for ch in number):
@@ -203,8 +204,12 @@ class Window(Composer, Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWind
         """tel:, sms: and --dial, from other programs. A link only fills the number in; --dial is the owner's own."""
         for kind, _colon, number in (w.partition(":") for w in words):
             if kind == "show":
-                self.side.pages.set_visible_child_name(number)
+                self.home()
                 self.split.set_show_content(False)
+                if number == "keypad":                # a number is typed in the search box
+                    self.side.search.grab_focus()
+                else:                                 # contacts: the same list, by name
+                    self.side.sort("name" if number == "contacts" else "recent")
                 continue
             number = history.pretty(texts.dialable(number.split("?")[0]))
             if any(ch.isdigit() for ch in number):
@@ -212,23 +217,16 @@ class Window(Composer, Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWind
                 if kind == "dial":
                     self.phone.when_ready(lambda n=number: self.phone.dial(texts.dialable(n)))
 
-    def rename(self, _button):
-        def named(name):
-            self.people.rename(self.number, name)
-            self.draw()
-        blocked = self.people.blocked(self.number)
+    def contact(self, _button):
+        number = self.number
+        card = person.Person(self.people, number, lambda: self.asked([f"dial:{number}"]), lambda: self.start(number))
+        page = Adw.NavigationPage(title="Contact", child=self.pane(None, card, None))
+        page.card = card
+        self.inner.push(page)
 
-        def block():
-            self.people.block(self.number, not blocked)
-            self.toasts.add_toast(Adw.Toast(title="Unblocked" if blocked else "Blocked: calls are turned away, texts stay quiet"))
-            self.draw()
-        known = self.people.name(self.number) if self.people.named(self.number) else ""
-        ask(self, "Name this contact", self.number, "Name", known, named, also=("Unblock" if blocked else "Block", block))
-
-    def to_bottom(self):
-        adj = self.scroll.get_vadjustment()
-        adj.set_value(adj.get_upper())
-        return False
+    def contact_left(self, _view, page):
+        page.card.save()
+        self.draw()
 
     def pick_up(self, _button):
         open(TAKE, "w").close()
@@ -238,17 +236,18 @@ class Window(Composer, Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWind
 
 def main():
     ap = argparse.ArgumentParser(description="Doorman's window: calls as a chat, with a Pick up button")
-    ap.add_argument("--config", default=DEFAULT_PATH)
+    ap.add_argument("--config", default=config.DEFAULT_PATH)
     ap.add_argument("--screenshot", help="save the window to this PNG after 2 s, then quit (tests)")
     ap.add_argument("--size", metavar="WxH", help="the window's size (tests)")
-    ap.add_argument("--show", choices=("messages", "contacts", "keypad"), help="open on this page")
+    ap.add_argument("--show", choices=("messages", "contacts", "keypad"), help="the list: the newest first, by name, or ready for a number")
+    ap.add_argument("--contact", action="store_true", help="open the contact page of the conversation (tests)")
     ap.add_argument("--settings", action="store_true", help="only the settings (the control center opens this)")
     ap.add_argument("--dial", metavar="NUMBER", help="call this number")
     ap.add_argument("--background", action="store_true",
                     help="make the window ready without showing it (the desktop's autostart: the first opening is instant)")
     ap.add_argument("links", nargs="*", help="tel:NUMBER or sms:NUMBER")
     a = ap.parse_args()
-    messages = os.path.expanduser(load_config(a.config)["messages"])
+    messages = os.path.expanduser(config.load_config(a.config)["messages"])
     app = Adw.Application(application_id="app.doorman.Settings" if a.settings else "app.doorman.Window",
                           flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
     words = a.links + ([f"dial:{a.dial}"] if a.dial else []) + ([f"show:{a.show}"] if a.show else []) \
@@ -266,8 +265,12 @@ def main():
                 win.set_default_size(*map(int, a.size.split("x")))
             if not win.get_visible():
                 win.refresh()                         # it was put away: bring it up to date before it shows
+                win.scroll.to_bottom()
             win.present()
             win.asked(asked)
+            if a.contact:
+                win.split.set_show_content(True)
+                win.contact(None)
         if a.screenshot:
             GLib.timeout_add(2600, lambda: app.quit() if splash.save_png(win, a.screenshot) else True)   # after the splash
         return 0
