@@ -46,7 +46,7 @@ Several at once: `lines = modem, sip`.
 The latest release, [v0.2.0](https://github.com/brysonwf/doorman/releases), is only the answering machine. For the whole phone app,
 build the packages (Debian 13, Mobian; on the phone or any Linux with `dpkg-deb`):
 
-    sh tools/package/build-deb.sh 0.4.0
+    sh tools/package/build-deb.sh 0.4.5
     sudo apt install ./dist/doorman_*.deb ./dist/doorman-phone_*.deb
     sudo apt install ./dist/doorman-surface-duo2_*.deb        # Surface Duo 2 only: its call sound
 

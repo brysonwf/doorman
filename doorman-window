@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Doorman's window: calls as a chat, the caller's words live while they leave a message, and a Pick up button
-(Bryson 2026-12-17: "It should be a GUI button", "should kind of look like this chat"). Reads calls.log and
-doorman-call.json; Pick up does what `doorman --take` does.
+"""Doorman's window: calls as a chat, the caller's words live while they leave a message, and a Pick up button.
+Reads calls.log and doorman-call.json; Pick up does what `doorman --take` does.
 
 Usage: doorman-window [tel:NUMBER | sms:NUMBER] [--dial NUMBER] [--settings] [--show messages|contacts|keypad]
        [--config FILE] [--screenshot PNG]   (--screenshot: save the window after 2 s and quit; tests)"""
@@ -35,7 +34,7 @@ class Window(Composer, Adw.ApplicationWindow):
         bar.append(self.button)
         self.bar = Gtk.Revealer(child=bar, transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
         # Who it is: the picture and the name are ONE button, on the left where their messages are; it opens
-        # their contact page (Bryson 2026-12-24: no pencil beside it, and not in the middle; 12-25: no question box).
+        # their contact page (no pencil beside it, not in the middle, no question box).
         self.face = Adw.Avatar(size=30)
         self.who = Gtk.Label(css_classes=["who"], ellipsize=3)
         self.title = Gtk.Box(spacing=8)

@@ -69,6 +69,7 @@ d=$tmp/duo2
 install -d "$d/DEBIAN" "$d/etc/doorman" "$d/usr/lib/doorman"
 install -m 644 "$here/packaging/surface-duo2.conf" "$d/etc/doorman/doorman.conf"
 install -m 755 "$here/tools/duo2-incall.sh" "$d/usr/lib/doorman/duo2-incall.sh"
+install -D -m 755 "$here/packaging/duo-session-hook" "$d/usr/local/lib/duo-wc/session.d/60-doorman"
 printf '/etc/doorman/doorman.conf\n' > "$d/DEBIAN/conffiles"
 cat > "$d/DEBIAN/control" <<CTL
 Package: doorman-surface-duo2

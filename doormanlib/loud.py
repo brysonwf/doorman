@@ -1,4 +1,4 @@
-"""Doorman's voice, louder: a call's own sound path has no volume (Bryson 2026-12-23, of a voicemail: "a bit low volume")."""
+"""Doorman's voice, louder: a call's own sound path has no volume."""
 import array, math, os, sys, wave
 from .util import log
 
