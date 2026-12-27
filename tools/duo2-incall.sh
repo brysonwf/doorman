@@ -39,6 +39,8 @@ wait_path() {
   done
   [ $n -lt 10 ] || echo "$0: the voice path came after $((n / 10)) s" >&2
 }
+# on: once the path is open (newer kernels refuse before that), and once more if it was just being changed
+start() { wait_path; "$1" 1 2>/dev/null || { sleep 0.5; wait_path; "$1" 1; }; }
 is_on() { amixer -c "$CARD" cget "name=$1" 2>/dev/null | grep -q "values=on"; }
 # One front end is one stream in the DSP: opened for playing AND recording, both fail (2026-12-22, a typed reply while the
 # caller was recorded). So a reply takes the monitor's front end, or the speakers', whichever is quiet.
@@ -70,7 +72,7 @@ unkeep() { kill -TERM $keeper 2>/dev/null; wait $keeper; }
 quiet() { music 0; [ -z "$OUT" ] || set_ctl "$OUT" 1; }
 # stopped at once: a shell waiting for aplay would let it play on, and its front end would stay taken
 sound() {
-  music 1 || { quiet; return 1; }
+  start music || { quiet; return 1; }
   aplay -q -D "plughw:$CARD,$PCM" "$1" & pid=$!          # aplay takes the format from the WAV header
   keep music "Incall Music Switch" & keeper=$!
   trap 'kill -TERM $pid 2>/dev/null; wait $pid; unkeep; quiet; exit 0' INT TERM
@@ -82,14 +84,14 @@ case "${1:-}" in
   play)
     [ -f "${2:-}" ] || { echo "usage: $0 play <file.wav>" >&2; exit 2; }
     allowed || exit 1
-    wait_path; sound "$2"; exit ;;
+    sound "$2"; exit ;;
   say)
     [ -f "${2:-}" ] || { echo "usage: $0 say <file.wav>" >&2; exit 2; }
     allowed || exit 1
-    wait_path; pick_quiet && sound "$2"; exit ;;
+    pick_quiet && sound "$2"; exit ;;
   record)
     [ -n "${2:-}" ] || { echo "usage: $0 record <file.wav>" >&2; exit 2; }
-    allowed && record_on 1 || exit 1
+    allowed && start record_on || { record_on 0; exit 1; }
     arecord -q -D "plughw:$CARD,2" -r 16000 -c 1 -f S16_LE "$2" & pid=$!
     # Doorman stops a recording with SIGINT; a background arecord ignores SIGINT (POSIX), so TERM it (it still
     # finishes the WAV), then route off

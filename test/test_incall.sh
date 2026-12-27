@@ -44,6 +44,8 @@ cat > "$T/bin/amixer" <<CARD
 q=; [ "\$1" = -q ] && { q=1; shift; }; f="$T/ctl-\$(echo "\$4" | tr ' ' _)"
 if [ "\$3" = cget ]; then echo "  : values=\$(cat "\$f" 2>/dev/null || echo off)"; exit 0; fi
 [ "\$5" = 1 ] && [ -e "$T/refuse" ] && exit 1
+case "\$4" in name=VoiceMMode*) [ "\$5" = 1 ] && [ -e "$T/strict" ] && ! grep -q RUNNING "$T/card0/pcm3p/sub0/status" && exit 1 ;; esac
+case "\$4" in name=VoiceMMode2*) [ "\$5" = 1 ] && [ -e "$T/one" ] && exit 1 ;; esac
 [ "\$5" = 1 ] && echo on > "\$f" || echo off > "\$f"
 CARD
 printf '#!/bin/sh\nexec sleep 8.31\n' > "$T/bin/arecord"; chmod +x "$T/bin/arecord"
@@ -59,7 +61,11 @@ check "stopped, it is off and stays off" "$(rec 1)$(rec 2) $(pgrep -f 'sleep 8.3
 sh "$here/tools/duo2-incall.sh" record "$T/b.wav" 2> "$T/said" & p=$!; sleep 1; : > "$T/refuse"; switch; sleep 4
 check "it says so when it cannot" "$(grep -c "does not come on again" "$T/said")" 1; kill -TERM $p; wait $p
 sh "$here/tools/duo2-incall.sh" record "$T/b.wav" 2>/dev/null; check "refused: an error, no silent recording" $? 1
-rm "$T/refuse"; echo N > "$T/allow"
+# newest: nothing is switched on before the path is open, and maybe only one of the two is
+rm "$T/refuse"; : > "$T/strict"; : > "$T/one"; echo closed > "$T/card0/pcm3p/sub0/status"
+sh "$here/tools/duo2-incall.sh" record "$T/b.wav" 2> "$T/said" & p=$!; sleep 1; before=$(rec 1)
+echo "state: RUNNING" > "$T/card0/pcm3p/sub0/status"; sleep 1; check "a recording waits for the voice path, one is enough" "$before $(rec 1)$(rec 2)" "off onoff"
+kill -TERM $p; wait $p; rm "$T/strict" "$T/one"; echo N > "$T/allow"
 for what in play say record; do
   DUO2_ALLOW="$T/allow" sh "$here/tools/duo2-incall.sh" $what "$T/a.wav" 2> "$T/said"
   check "$what: not allowed by root, and it says why" "$? $(grep -c "allow is off" "$T/said")" "1 1"
