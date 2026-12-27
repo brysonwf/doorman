@@ -11,8 +11,20 @@ def owned(bus, name):
                          None, Gio.DBusCallFlags.NONE, 1000, None).unpack()[0]
 
 
-def take_over(app):
-    """Before app.run(). Starts this program again once a window on another screen has gone."""
+def again():
+    os.execv(sys.executable, [sys.executable, *sys.argv])
+
+
+def stand_by(app):
+    """Behind a window that is open already: wait until it has gone, then be the one that is ready."""
+    Gio.bus_watch_name_on_connection(app.get_dbus_connection(), app.get_application_id(), Gio.BusNameWatcherFlags.NONE,
+                                     None, lambda *_: again())
+    GLib.MainLoop().run()
+
+
+def take_over(app, background=False):
+    """Before app.run(). Starts this program again once a window on another screen has gone. In the background it sends no
+    window away: the owner may be looking at it."""
     display = Gdk.Display.get_default()
     here = display.get_name() if display else ""
     leave = Gio.SimpleAction.new("leave", None)
@@ -23,6 +35,8 @@ def take_over(app):
         with open(NOTE, "w", encoding="utf-8") as f:
             f.write(here)
         return
+    if background:
+        stand_by(app)
     try:
         with open(NOTE, encoding="utf-8") as f:
             there = f.read()
@@ -34,5 +48,5 @@ def take_over(app):
     bus, name, until = app.get_dbus_connection(), app.get_application_id(), time.time() + 2
     while time.time() < until:
         if not owned(bus, name):
-            os.execv(sys.executable, [sys.executable, *sys.argv])
+            again()
         time.sleep(.05)

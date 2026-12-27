@@ -1,11 +1,13 @@
 [Unit]
 Description=Doorman call screener (picks up, press 1 rings the phone, else voicemail)
 After=pipewire.service
+# It is the phone: however often it was started, systemd must never give up on it.
+StartLimitIntervalSec=0
 
 [Service]
 ExecStart=/usr/bin/doorman
 Restart=always
-RestartSec=10
+RestartSec=2
 
 [Install]
 WantedBy=default.target

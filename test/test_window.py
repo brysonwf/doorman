@@ -202,6 +202,7 @@ class WindowTest(unittest.TestCase):
                              env=env, capture_output=True, text=True, timeout=60).stdout.split()
         said = [w for w in out if w.split(":")[0] in ("first", "second", "again")]
         self.assertEqual(said, ["first:gone", "second:there", "again:joined"])
+        self.assertEqual([w for w in out if w.startswith("ready")], ["ready:waits", "ready:left-it", "ready:took-over"])
 
 
 if __name__ == "__main__":

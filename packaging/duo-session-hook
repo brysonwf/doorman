@@ -1,4 +1,4 @@
 #!/bin/sh
 # OpenDuo's desktop (duo-wc) runs this at every start; it does not read /etc/xdg/autostart. Doorman's window is made ready, hidden,
 # so that a call or a tap shows it at once. Through the user manager: the window gets none of the hook's trust.
-[ -x /usr/bin/doorman-window ] && exec systemd-run --user --quiet --collect doorman-window --background
+[ -x /usr/bin/doorman-window ] && exec systemctl --user --no-block restart doorman-window.service

@@ -15,6 +15,7 @@ chmod 755 "$p/usr/lib/doorman/doorman" "$p/usr/lib/doorman/doorman-window" # git
 ln -s ../lib/doorman/doorman "$p/usr/bin/doorman"; ln -s ../lib/doorman/doorman-window "$p/usr/bin/doorman-window"
 install -m 755 "$here/packaging/doorman-switch" "$p/usr/bin/doorman-switch"
 install -m 644 "$here/packaging/doorman.service" "$p/usr/lib/systemd/user/doorman.service"
+install -m 644 "$here/packaging/doorman-window.service" "$p/usr/lib/systemd/user/doorman-window.service"
 install -m 644 "$here/packaging/doorman.desktop" "$p/usr/share/applications/doorman.desktop"
 install -m 644 "$here/packaging/doorman-settings.desktop" "$p/usr/share/applications/doorman-settings.desktop"
 install -D -m 644 "$here/packaging/doorman-ready.desktop" "$p/etc/xdg/autostart/doorman-ready.desktop"
