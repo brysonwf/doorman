@@ -25,8 +25,8 @@ ModemManager, and on a computer with a SIP line.
   import a `.vcf` file.
 - **Messages as text:** with a speech-to-text command such as [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`transcribe`).
   Then only the text is kept, unless `keep_audio = yes`.
-- **The window** is a phone, one page at a time, without window buttons. On a desktop,
-  [Hingeboard](https://github.com/brysonwf/hingeboard)'s dock gives it its size and place, and shows and hides it. Ctrl+W closes it.
+- **The window** is a phone, one page at a time, without window buttons. On a monitor it opens as big as on
+  one screen of a Surface Duo, and can be resized. Ctrl+W closes it.
 
 With the `doorman-phone` package it takes the place of GNOME Calls and Chatty. It answers to `org.gnome.Calls` on the session bus,
 so the lock screen's call card, the keys that silence a ring and the ringtone setting keep working.
@@ -46,7 +46,7 @@ Several at once: `lines = modem, sip`.
 The latest release, [v0.2.0](https://github.com/brysonwf/doorman/releases), is only the answering machine. For the whole phone app,
 build the packages (Debian 13, Mobian; on the phone or any Linux with `dpkg-deb`):
 
-    sh tools/package/build-deb.sh 0.4.6
+    sh tools/package/build-deb.sh 0.4.7
     sudo apt install ./dist/doorman_*.deb ./dist/doorman-phone_*.deb
     sudo apt install ./dist/doorman-surface-duo2_*.deb        # Surface Duo 2 only: its call sound
 
