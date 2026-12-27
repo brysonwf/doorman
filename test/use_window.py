@@ -100,11 +100,11 @@ def use(app):
     wait()
     assert win.nav.get_visible_page().get_tag() == "home" and at_bottom(win)
 
-    assert not buttons(win), "no minimize, maximize or close"
+    assert buttons(win), "a close button: this is a monitor"
     assert win.activate_action("window.close", None)            # what Ctrl+W does
     wait()
     assert not win.get_visible()
-    win.set_default_size(800, 900)                              # resized: the next opening is the phone's size again
+    win.maximize()                                              # and it was maximized: the next opening is the phone's size again
     win.come_up()
     wait()
     assert tuple(win.get_default_size()) == window.SIZE, win.get_default_size()

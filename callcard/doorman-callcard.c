@@ -131,7 +131,7 @@ static void place(GtkWindow *window, GdkDisplay *display)
 		gtk_layer_set_monitor(window, big);
 		gtk_layer_set_margin(window, GTK_LAYER_SHELL_EDGE_RIGHT, 24);
 		gtk_layer_set_margin(window, GTK_LAYER_SHELL_EDGE_BOTTOM, 24);
-		gtk_widget_set_size_request(GTK_WIDGET(window), 538, 709); /* SIZE in doormanlib/phoneshape.py */
+		gtk_widget_set_size_request(GTK_WIDGET(window), 538, 709); /* SIZE in doorman-window */
 		gtk_widget_add_css_class(GTK_WIDGET(window), "small");
 	} else {
 		gtk_layer_set_anchor(window, GTK_LAYER_SHELL_EDGE_LEFT, TRUE);

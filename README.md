@@ -25,7 +25,7 @@ ModemManager, and on a computer with a SIP line.
   import a `.vcf` file.
 - **Messages as text:** with a speech-to-text command such as [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`transcribe`).
   Then only the text is kept, unless `keep_audio = yes`.
-- **The window** is a phone, one page at a time, without window buttons. On a monitor it opens as big as on
+- **The window** is a phone, one page at a time, with a close button on a monitor only. On a monitor it opens as big as on
   one screen of a Surface Duo, and can be resized. Ctrl+W closes it.
 
 With the `doorman-phone` package it takes the place of GNOME Calls and Chatty. It answers to `org.gnome.Calls` on the session bus,

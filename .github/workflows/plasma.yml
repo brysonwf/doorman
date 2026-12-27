@@ -25,8 +25,8 @@ jobs:
         run: |
           mkdir -p dist
           sh callcard/build.sh dist/doorman-callcard
-          CALLCARD=dist/doorman-callcard sh tools/package/build-deb.sh 0.4.8
-          apt-get install -yq --no-install-recommends ./dist/doorman-callcard_0.4.8_arm64.deb
+          CALLCARD=dist/doorman-callcard sh tools/package/build-deb.sh 0.4.9
+          apt-get install -yq --no-install-recommends ./dist/doorman-callcard_0.4.9_arm64.deb
       - name: A call on the locked screen
         run: |
           useradd -m tester; mkdir -p pictures; chown tester pictures

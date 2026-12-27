@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
-from doormanlib import callbar, chatview, config, contacts, history, onescreen, person, phone, settings, sidebar, splash, texts
+from doormanlib import callbar, chatview, closebutton, config, contacts, history, onescreen, person, phone, settings, sidebar, splash, texts
 from doormanlib.compose import Composer
 from doormanlib.status import STATUS
 
@@ -85,7 +85,8 @@ class Window(Composer, Adw.ApplicationWindow):
         away = not self.get_visible()
         if away:
             self.refresh()                            # up to date before it shows
-            self.set_default_size(*SIZE)              # every time: GTK keeps the last one
+            self.unmaximize()                         # every time as new: GTK keeps the last size
+            self.set_default_size(*SIZE)
         self.present()
         GLib.timeout_add(400, self.insist)
         if away:
@@ -113,9 +114,8 @@ class Window(Composer, Adw.ApplicationWindow):
 
     @staticmethod
     def pane(title, content, button):
-        """No window buttons, on a desktop either: there the desktop gives a phone app its size and place, and hides it."""
         view = Adw.ToolbarView(content=content)
-        header = Adw.HeaderBar(title_widget=title, show_start_title_buttons=False, show_end_title_buttons=False)
+        header = closebutton.closable(Adw.HeaderBar(title_widget=title, show_start_title_buttons=False, show_end_title_buttons=False))
         if button:
             header.pack_end(button)
         view.add_top_bar(header)
