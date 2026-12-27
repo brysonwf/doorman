@@ -104,8 +104,11 @@ def use(app):
     assert win.activate_action("window.close", None)            # what Ctrl+W does
     wait()
     assert not win.get_visible()
+    win.set_default_size(800, 900)                              # resized: the next opening is the phone's size again
     win.come_up()
     wait()
+    assert tuple(win.get_default_size()) == window.SIZE, win.get_default_size()
+    assert 0 <= window.SIZE[0] - win.get_width() <= 10, win.get_width()     # without a compositor X11 draws a frame of 5
     assert win.get_visible() and at_bottom(win) and win.get_focus() is None, win.get_focus()
     win.entry.grab_focus()
     typing = win.get_focus()

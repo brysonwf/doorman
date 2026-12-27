@@ -15,10 +15,11 @@ from doormanlib.compose import Composer
 from doormanlib.status import STATUS
 
 TAKE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "doorman-take")   # same file as doorman --take
+SIZE = 538, 709    # a window on one screen of a Surface Duo, measured on OpenDuo: 538 x 757 at scale 2.5, less the bar on top (48)
 
 class Window(Composer, Adw.ApplicationWindow):
     def __init__(self, app, messages, conf):
-        super().__init__(application=app, title="Doorman", default_width=420, default_height=840)
+        super().__init__(application=app, title="Doorman", default_width=SIZE[0], default_height=SIZE[1])
         self.messages, self.conf, self.seen, self.number, self.talks, self.calling = messages, conf, None, None, [], False
         self.people = contacts.Contacts(os.path.join(os.path.dirname(conf), "contacts.json"))
         chatview.load_css()
@@ -56,7 +57,7 @@ class Window(Composer, Adw.ApplicationWindow):
         gear.connect("clicked", lambda _b: self.settings())
         self.side = sidebar.Sidebar(self.people, self.open, self.start, config.load_config(conf)["sort"],
                                     lambda order: config.write(conf, "sort", order))
-        left = self.pane(Adw.WindowTitle(title="Doorman"), self.side, gear)
+        left = self.pane(splash.title("Doorman", "app.doorman"), self.side, gear)
         # Pages inside the window, each with a back arrow: a contact over the conversation, the settings over everything
         self.inner, self.nav = Adw.NavigationView(), Adw.NavigationView()
         self.inner.add(Adw.NavigationPage(child=talk, title="Conversation", tag="home"))
@@ -83,6 +84,7 @@ class Window(Composer, Adw.ApplicationWindow):
         away = not self.get_visible()
         if away:
             self.refresh()                            # up to date before it shows
+            self.set_default_size(*SIZE)              # every time: GTK keeps the last one
         self.present()
         if away:
             self.set_focus(None)                      # or the phone's keyboard would come up over the list

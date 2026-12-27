@@ -65,3 +65,11 @@ def save_png(widget, path):
         return False
     widget.get_native().get_renderer().render_texture(node, None).save_to_png(path)
     return True
+
+
+def title(name, icon):
+    """For a header bar: the app's icon beside its name. Too long a name is shortened, the icon stays. Same in Doorman and Porchlight."""
+    box = Gtk.Box(halign=Gtk.Align.CENTER)              # the title brings its own margin
+    box.append(Gtk.Image(icon_name=icon, pixel_size=24, accessible_role=Gtk.AccessibleRole.PRESENTATION))
+    box.append(Adw.WindowTitle(title=name))
+    return box
