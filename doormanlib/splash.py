@@ -1,4 +1,4 @@
-"""The launch splash shared by Bryson's Linux phone apps: the app's name and "altbryson.com" over the window for
+"""The launch splash shared by altbryson.com's Linux phone apps: the app's name and "altbryson.com" over the window for
 about 1.2 s, then it fades out; a tap dismisses it at once (only at launch; never a permanent footer).
 Same file in each app.
 Use: window.set_content(splash.wrap(content, "App name"))."""

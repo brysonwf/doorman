@@ -1,4 +1,4 @@
-"""Live transcript while the caller leaves a message (Bryson 2026-12-17: "see the transcription as it's happening").
+"""Live transcript while the caller leaves a message.
 Every live_seconds, the message recorded so far is copied, its WAV header fixed (the recorder only finishes it at
 the end) and run through the same local transcribe command; the text goes to $XDG_RUNTIME_DIR/doorman-live.txt
 (for any screen to show) and to one notification that keeps updating (live_notify)."""

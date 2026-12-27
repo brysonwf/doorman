@@ -1,6 +1,6 @@
 """What Doorman did with each call, and messages as text.
 calls.log (in the messages folder): one tab-separated line per call: time, line, number, outcome, detail
-(the message's text, or its file). Bryson 2026-12-17: "Doorman should keep a log of its answers".
+(the message's text, or its file).
 transcribe: a local speech-to-text command (e.g. whisper.cpp), run after the call; with keep_audio = no the
 recording is deleted once its text is saved ("can it convert to text? Locally"). If there is no text, the
 audio is always kept, so a message is never lost."""

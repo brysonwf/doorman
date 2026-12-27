@@ -156,7 +156,7 @@ class Screener:
 
     def later_watch(self, cid):
         """Like picking up the old answering machine: Take (doorman --take) works at any point while Doorman
-        has the call, not only after the caller pressed 1 (Bryson 2026-12-17)."""
+        has the call, not only after the caller pressed 1."""
         def watch():
             c = self.calls.get(cid)
             if not c:

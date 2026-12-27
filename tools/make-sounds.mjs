@@ -14,7 +14,7 @@ const voice = process.argv[2] || 'en-GB-RyanNeural';
 const only = process.argv.slice(3);
 const wanted = (name) => only.length === 0 || only.includes(name);
 const lines = {
-  // Bryson 2026-12-21: say it is an automated voicemail and that the owner can pick up at any time (Take works
+  // Say that it is an automated voicemail and that the owner can pick up at any time (Take works
   // throughout the call); press 1 still rings the phone.
   greeting: "Hi, you've reached an automated voicemail. Please leave your message after the tone. "
     + "The person you're calling can pick up at any time while you're talking, or press 1 to ring them now.",

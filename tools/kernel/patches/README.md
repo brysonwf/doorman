@@ -1,8 +1,7 @@
 # Duo 2 kernel fixes found along the way (not call audio)
 
 Apply on top of OpenDuo's kernel (`~/duo2k/linux`, branch `voice`); each is meant to go upstream to OpenDuo.
-Bryson 2026-12-17: "if we want to submit any fixes to openduo we can" (github.com/Andy1210/OpenDuo; patches go in
-kernel/patches/ + SERIES.md there). Still show Bryson the PR draft before opening it (workspace draft-first rule).
+Patches go into its `kernel/patches/` and `SERIES.md` (github.com/Andy1210/OpenDuo).
 
 | Patch | What | Tested |
 |---|---|---|
@@ -18,7 +17,7 @@ lanes, broken on this unit. Nothing to patch.
 
 ## Work in progress (wip/, 2026-12-17)
 - NFC: nxp-nci sends an optional vendor config (nxp-nci/config.bin, built from Android's own NCI log by
-  brysonslife/duo2-drivers/nfc-log2bin.py) + completes the 2F xx responses; trace module option. All commands accepted; no
+  a script that is not published here) + completes the 2F xx responses; trace module option. All commands accepted; no
   card seen yet in Linux (Android reads the same card on the same phone).
 - DisplayPort: mdss_dp on (4 lanes, up to HBR3), orientation GPIO 81, and a DP bring-up DTB (bringup-j + the PHY <->
   connector link it deletes + mode-switch). Display still works; DP-1 exists; orientation detected. BLOCKER: the ADSP
@@ -31,13 +30,13 @@ lanes, broken on this unit. Nothing to patch.
   pin assignment D = 2 lanes, HPD toggling 0x04/0x44). They do not reach DRM only because the live rmmod/insmod of
   pmic_glink_altmode replaced the HPD bridge the DP chain bound at boot. NEXT: a clean boot of the DP DTB with the
   tracing module (needs the PC cable for fastboot), then dock + role swap -> expect DP-1 connected.
-  **Detected 2026-12-17 (NOT a picture: Bryson 2026-12-18 "I only saw Android"):** after a clean boot the altmode HPD reaches msm_dp, but AUX timed out (-110) until GPIO 26 (the
+  **Detected 2026-12-17 (not a picture yet):** after a clean boot the altmode HPD reaches msm_dp, but AUX timed out (-110) until GPIO 26 (the
   stock qcom,aux-en-gpio: the SBU->AUX switch enable) went high. Then DP-1 connected, EDID read (3840x2160 down) and
   duo-wc drove an LG HDR 4K as an external desktop at 2560x1440 60 Hz (2 lanes, pin assignment D). Patch:
   wip/0001-...-Enable-the-DP-AUX-switch-GPIO-26 (a gpio-hog in the DP DTB). Next: 4 lanes (pin C) for 4K60; send upstream.
   **2026-12-18:** link training fixed (a 2 ms wait after each drive-setting write; kernel param
   msm.dp_train_step_delay_us), but the monitor still gets NO picture although the whole display pipeline runs
-  without errors. Linux video out has never shown an image yet. Details: brysonslife duo2-drivers/README.md.
+  without errors. Linux video out has never shown an image yet.
 
 ## Video out over USB-C DP (wip/dp/, 2026-12-18) - working on kernel 7.3.4-duo2-duo2-voice6
 Series on top of OpenDuo's kernel (branch `voice` in ~/duo2k/linux). The LG 42" OLED (USB-C) shows the desktop at
@@ -48,4 +47,4 @@ Series on top of OpenDuo's kernel (branch `voice` in ~/duo2k/linux). The LG 42" 
   later wedged DSI panels). Now reported as link-status BAD + hotplug so the compositor sets the mode again.
 The rest are bring-up and test switches (2-lane DTB `dp2l` = the one in use; HBR cap, LTTPR, single-LM, mixer
 preference: test-only module params). Lesson: most EQ ("link training #2") failures were a half-seated plug.
-Still to check before an OpenDuo PR: replug, monitor sleep/wake, reboot (Bryson: complete work before any PR).
+Still to check before an OpenDuo PR: replug, monitor sleep/wake, reboot.

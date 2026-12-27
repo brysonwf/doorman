@@ -1,6 +1,6 @@
 """The list side of Doorman's window: everybody, by the newest call or text or by name. Whoever calls or texts becomes a contact
 by itself, so contacts are only another order of the same list. The search box also takes a new number: Enter makes it a
-contact and opens its conversation, to write or to call (Bryson 2026-12-25: no keypad, no New message button)."""
+contact and opens its conversation, to write or to call: no keypad, no New message button."""
 import re
 from gi.repository import Adw, Gtk, Pango
 from . import contacts, history, texts
