@@ -100,15 +100,11 @@ def use(app):
     wait()
     assert win.nav.get_visible_page().get_tag() == "home" and at_bottom(win)
 
-    size = (win.get_width(), win.get_height())                  # without a window manager GTK's frame takes 5 of it on each side
-    assert size in ((420, 840), (410, 830)) and not win.get_resizable(), size
     assert not buttons(win), "no minimize, maximize or close"
-    win.is_active, win.shown_at = lambda: True, 0
-    window.phoneshape.again(win)                                # the icon, while it is in front
+    assert win.activate_action("window.close", None)            # what Ctrl+W does
     wait()
     assert not win.get_visible()
-    win.is_active = lambda: False
-    window.phoneshape.again(win)
+    win.present()
     wait()
     assert win.get_visible() and at_bottom(win)
     print("all good", flush=True)

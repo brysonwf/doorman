@@ -3,7 +3,7 @@
 (Bryson 2026-12-17: "It should be a GUI button", "should kind of look like this chat"). Reads calls.log and
 doorman-call.json; Pick up does what `doorman --take` does.
 
-Usage: doorman-window [tel:NUMBER | sms:NUMBER] [--dial NUMBER] [--settings] [--icon] [--show messages|contacts|keypad]
+Usage: doorman-window [tel:NUMBER | sms:NUMBER] [--dial NUMBER] [--settings] [--show messages|contacts|keypad]
        [--config FILE] [--screenshot PNG]   (--screenshot: save the window after 2 s and quit; tests)"""
 import argparse, os, sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -11,7 +11,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
-from doormanlib import callbar, chatview, config, contacts, history, onescreen, person, phone, phoneshape, settings, sidebar, splash, texts
+from doormanlib import callbar, chatview, config, contacts, history, onescreen, person, phone, settings, sidebar, splash, texts
 from doormanlib.compose import Composer
 from doormanlib.status import STATUS
 
@@ -19,8 +19,7 @@ TAKE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "doorman-take")
 
 class Window(Composer, Adw.ApplicationWindow):
     def __init__(self, app, messages, conf):
-        super().__init__(application=app, title="Doorman", default_width=360, default_height=720)
-        phoneshape.shape(self)
+        super().__init__(application=app, title="Doorman", default_width=420, default_height=840)
         self.messages, self.conf, self.seen, self.number, self.talks, self.calling = messages, conf, None, None, [], False
         self.people = contacts.Contacts(os.path.join(os.path.dirname(conf), "contacts.json"))
         chatview.load_css()
@@ -93,7 +92,9 @@ class Window(Composer, Adw.ApplicationWindow):
 
     @staticmethod
     def pane(title, content, button):
-        view, header = Adw.ToolbarView(content=content), phoneshape.header(title_widget=title)
+        """No window buttons, on a desktop either: there the desktop gives a phone app its size and place, and hides it."""
+        view = Adw.ToolbarView(content=content)
+        header = Adw.HeaderBar(title_widget=title, show_start_title_buttons=False, show_end_title_buttons=False)
         if button:
             header.pack_end(button)
         view.add_top_bar(header)
@@ -184,7 +185,6 @@ class Window(Composer, Adw.ApplicationWindow):
         for kind, _colon, number in (w.partition(":") for w in words):
             if kind == "settings":
                 self.settings()
-            if kind in ("settings", "icon"):
                 continue
             if kind == "show":
                 self.home()
@@ -224,7 +224,6 @@ def main():
     ap.add_argument("--show", choices=("messages", "contacts", "keypad"), help="the list: the newest first, by name, or ready for a number")
     ap.add_argument("--contact", action="store_true", help="open the contact page of the conversation (tests)")
     ap.add_argument("--settings", action="store_true", help="open the settings (the control center does this)")
-    ap.add_argument("--icon", action="store_true", help="the app's icon was clicked: closes the window when it is in front")
     ap.add_argument("--dial", metavar="NUMBER", help="call this number")
     ap.add_argument("--background", action="store_true",
                     help="make the window ready without showing it (the desktop's autostart: the first opening is instant)")
@@ -234,7 +233,7 @@ def main():
     app = Adw.Application(application_id="app.doorman.Window",
                           flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
     words = a.links + ([f"dial:{a.dial}"] if a.dial else []) + ([f"show:{a.show}"] if a.show else []) \
-        + (["background:1"] if a.background else []) + (["settings:1"] if a.settings else []) + (["icon:1"] if a.icon else [])
+        + (["background:1"] if a.background else []) + (["settings:1"] if a.settings else [])
 
     def activate(app, line):
         asked = [w for w in line.get_arguments()[1:] if ":" in w]
@@ -243,11 +242,8 @@ def main():
             return 0
         if not win.get_visible():
             win.refresh()                             # it was put away: bring it up to date before it shows
-        if asked == ["icon:1"]:                       # the icon alone, no number with it
-            phoneshape.again(win)
-        else:
-            win.present()
-        if not phoneshape.DESKTOP:
+        win.present()
+        if os.environ.get("WAYLAND_DISPLAY"):
             win.set_focus(None)                       # or the phone's keyboard would come up over the list
         win.asked(asked)
         if a.contact:
@@ -258,6 +254,7 @@ def main():
         return 0
     app.connect("command-line", activate)
     onescreen.take_over(app)
+    app.set_accels_for_action("window.close", ["<Control>w"])
     return app.run([sys.argv[0], *words])
 
 
