@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Doorman's window: calls as a chat, the caller's words live while they leave a message, and a Pick up button.
-Reads calls.log and
-doorman-call.json; Pick up does what `doorman --take` does.
+Reads calls.log and doorman-call.json; Pick up does what `doorman --take` does.
 
 Usage: doorman-window [tel:NUMBER | sms:NUMBER] [--dial NUMBER] [--settings] [--show messages|contacts|keypad]
        [--config FILE] [--screenshot PNG]   (--screenshot: save the window after 2 s and quit; tests)"""
