@@ -6,6 +6,7 @@ from gi.repository import Gio, GLib
 from .util import log
 
 CARD = os.environ.get("DOORMAN_CALLCARD", "/usr/lib/doorman/doorman-callcard")
+NOT_ALLOWED = 3                                              # its exit code
 SAVER = ("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver")
 POWER = ("org.kde.Solid.PowerManagement", "/org/kde/Solid/PowerManagement", "org.kde.Solid.PowerManagement")
 KEYS, COMPONENT = "org.kde.kglobalaccel", "org.kde.kglobalaccel.Component"
@@ -86,11 +87,21 @@ class StandIn:
             if what:
                 self.do(card.path, what)
 
-    def _no_card(self, card):
-        """It ended by itself: the desktop does not let it show, or somebody closed it."""
-        if card is self.card:
+    def _no_card(self, card, refused):
+        """It ended by itself: the desktop does not let it show, or its screen went (a monitor unplugged, the phone opened or closed)."""
+        if card is not self.card:
+            return
+        if refused:
             card.works = False
             self._draw()
+        else:
+            GLib.timeout_add(500, self._again, card)
+
+    def _again(self, card):
+        if card is self.card:                                 # the call is still there
+            self.card = None
+            self._draw()
+        return False
 
     # ---- the keys ----
     def _key(self, _b, _s, _p, _i, _n, args):
@@ -173,9 +184,12 @@ class Card:
         except GLib.Error:
             line = None
         if line is None:
-            return self.ended(self)
+            return self.program.wait_async(None, self._gone)
         self.pressed(self, line)
         self._read()
+
+    def _gone(self, program, _result):
+        self.ended(self, program.get_if_exited() and program.get_exit_status() == NOT_ALLOWED)
 
     def active(self):
         if self.program and not self.told:
