@@ -10,7 +10,8 @@ from fakes import Fake
 CARD, X = "/usr/lib/doorman/doorman-callcard", ":77"
 WIDE, TALL = 538, 757                                                       # one Surface Duo screen
 GREEN, RED, GRAY = (0x30, 0xb1, 0x58), (0xff, 0x45, 0x3a), (0x3b, 0x3b, 0x3d)      # Answer; Decline and Hang up; Silence
-VOLUME_DOWN = 0x01000070                                                    # Qt.Key_VolumeDown
+# as Plasma's own services name them, with Qt's key codes: (who, what, the key, the key's name in X)
+SHORTCUTS = (("kmix", "decrease_volume", 0x01000070, "XF86AudioLowerVolume"), ("org_kde_powerdevil", "PowerOff", 0x010000b7, "XF86PowerOff"))
 
 
 @unittest.skipUnless(shutil.which("kwin_wayland") and os.access(CARD, os.X_OK), "needs KWin and the installed doorman-callcard")
@@ -29,9 +30,17 @@ class PlasmaTest(Fake):
             cls.programs = [subprocess.Popen(["Xvfb", X, "-screen", "0", f"{WIDE}x{TALL}x24"], stderr=subprocess.DEVNULL)]
             time.sleep(2)
             cls.programs.append(subprocess.Popen(["kwin_wayland", "--x11-display", X, "--width", str(WIDE), "--height", str(TALL),
-                                                  "--socket", "card-test", "--lockscreen"], env=env, stdout=log, stderr=log))
+                                                  "--socket", "card-test"], env=env, stdout=log, stderr=log))
         os.environ.update(DISPLAY=X, WAYLAND_DISPLAY=f"{cls.run_dir}/card-test")
-        time.sleep(8)
+        time.sleep(4)
+        keys = dbus.Interface(cls.bus.get_object("org.kde.kglobalaccel", "/kglobalaccel"), "org.kde.KGlobalAccel")
+        for who, what, key, _x in SHORTCUTS:                                # before it locks: the lock screen asks once which keys there are
+            keys.doRegister([who, what, who, what])
+            keys.setShortcut([who, what, who, what], dbus.Array([key], signature="i"), dbus.UInt32(6))
+        cls.saver = dbus.Interface(cls.bus.get_object("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver"),
+                                   "org.freedesktop.ScreenSaver")
+        cls.saver.Lock(reply_handler=lambda *a: None, error_handler=lambda *a: None)
+        time.sleep(6)
 
     @classmethod
     def tearDownClass(cls):
@@ -41,8 +50,7 @@ class PlasmaTest(Fake):
         super().tearDownClass()
 
     def setUp(self):
-        saver = dbus.Interface(self.bus.get_object("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver"), "org.freedesktop.ScreenSaver")
-        self.assertTrue(saver.GetActive(), "KWin is not locked")
+        self.assertTrue(self.saver.GetActive(), "KWin is not locked")
         super().setUp()
         with open(f"{self.tmp}/doorman.conf", "a", encoding="utf-8") as f:
             f.write("screen = no\n")
@@ -92,24 +100,22 @@ class PlasmaTest(Fake):
         self.assertEqual(self.called(), ["Hangup"])
         self.assertEqual(self.look(), {})
 
-    def test_volume_key_silences_while_locked(self):
-        keys = dbus.Interface(self.bus.get_object("org.kde.kglobalaccel", "/kglobalaccel"), "org.kde.KGlobalAccel")
-        action = ["kmix", "decrease_volume", "Audio Volume", "Decrease Volume"]      # as Plasma's own volume service does it
-        keys.doRegister(action)
-        keys.setShortcut(action, dbus.Array([VOLUME_DOWN], signature="i"), dbus.UInt32(6))
+    def test_volume_and_power_key_silence_while_locked(self):
         rang = self.spawn_server("org.sigxcpu.Feedback", "/org/sigxcpu/Feedback", "org.sigxcpu.Feedback", system_bus=False,
                                  stdout=subprocess.DEVNULL)
         mock = dbus.Interface(self.bus.get_object("org.sigxcpu.Feedback", "/org/sigxcpu/Feedback"), "org.freedesktop.DBus.Mock")
         mock.AddMethods("org.sigxcpu.Feedback", [("TriggerFeedback", "ssa{sv}i", "u", "ret = dbus.UInt32(7)"), ("EndFeedback", "u", "", "")])
         try:
-            self.call_in(3, "silencing")
-            self.assertEqual([str(c[1]) for c in mock.GetCalls()], ["TriggerFeedback"])
-            subprocess.run(["xdotool", "mousemove", "200", "300", "key", "XF86AudioLowerVolume"], check=True)
-            time.sleep(1.5)
-            self.assertEqual([str(c[1]) for c in mock.GetCalls()], ["TriggerFeedback", "EndFeedback"])
-            self.assertEqual(self.called(), [])
-            self.caller("StateChanged", "iiu", [3, 7, 0])
-            time.sleep(1.5)
+            for n, (_who, what, _key, name) in enumerate(SHORTCUTS):
+                with self.subTest(what):
+                    before = len(mock.GetCalls())
+                    self.call_in(3 + n, f"silencing-{what}")
+                    subprocess.run(["xdotool", "mousemove", "200", "300", "key", name], check=True)
+                    time.sleep(1.5)
+                    self.assertEqual([str(c[1]) for c in mock.GetCalls()][before:], ["TriggerFeedback", "EndFeedback"])
+                    self.assertEqual(self.called(), [])                     # it still can be answered
+                    self.caller("StateChanged", "iiu", [3, 7, 0])
+                    time.sleep(1.5)
         finally:
             rang.terminate()
             rang.wait()
