@@ -31,7 +31,8 @@ class Fake(dbusmock.DBusTestCase):
         with open(conf, "w") as f:
             mms = 5 if "live" in self._testMethodName else 2      # live test: a longer message
             f.write(f"[doorman]\nanswer_seconds = 0.5\nwait_seconds = 1\nring_seconds = 2\nmax_message_seconds = {mms}\n"
-                    f"lines = modem\nmessages = {self.tmp}/msgs\nplay = sleep 1\nring = {self.RING}\nnotify = {self.NOTIFY}\nopen = {self.OPEN.format(tmp=self.tmp)}\n"
+                    f"lines = modem\nmessages = {self.tmp}/msgs\nplay = sleep 1\nring = {self.RING}\n"
+                    f"notify = {self.NOTIFY}\nopen = {self.OPEN.format(tmp=self.tmp)}\n"
                     f"speak = sh -c 'echo \"$0\" >> {self.tmp}/spoken; echo wav > \"$1\"' {{text}} {{file}}\n"
                     "record = sh -c 'echo audio > \"$0\"; exec sleep 30' {file}\n")
             if "transcribed" in self._testMethodName or "live" in self._testMethodName:   # stand-in for whisper.cpp
