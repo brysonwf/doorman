@@ -20,6 +20,7 @@ SIZE = 538, 709    # a window on one screen of a Surface Duo, measured on OpenDu
 class Window(Composer, Adw.ApplicationWindow):
     def __init__(self, app, messages, conf):
         super().__init__(application=app, title="Doorman", default_width=SIZE[0], default_height=SIZE[1])
+        self.insisted = False
         self.messages, self.conf, self.seen, self.number, self.talks, self.calling = messages, conf, None, None, [], False
         self.people = contacts.Contacts(os.path.join(os.path.dirname(conf), "contacts.json"))
         chatview.load_css()
@@ -86,8 +87,18 @@ class Window(Composer, Adw.ApplicationWindow):
             self.refresh()                            # up to date before it shows
             self.set_default_size(*SIZE)              # every time: GTK keeps the last one
         self.present()
+        GLib.timeout_add(400, self.insist)
         if away:
             self.set_focus(None)                      # or the phone's keyboard would come up over the list
+
+    def insist(self):
+        """Still behind: some desktops (KWin) bring only a NEW window to the front, unless a tap asked for this one."""
+        if self.get_visible() and not self.is_active() and not self.insisted:
+            self.insisted = True                      # once: the screen may be locked
+            self.set_visible(False)
+            self.present()
+            GLib.timeout_add(2000, lambda: setattr(self, "insisted", False))
+        return False
 
     def home(self):
         """Back to the list and the conversation, from the settings or a contact."""

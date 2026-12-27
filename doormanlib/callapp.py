@@ -1,6 +1,7 @@
 """Doorman as the phone's call app: it offers what GNOME Calls offers on the session bus (org.gnome.Calls: one object per
 call with State, Accept, Hangup, Silence), so a phone shell's lock screen card, its keys that silence the ringing and its
-do-not-disturb work with Doorman. It also rings, with feedbackd's ringtone and vibration.
+do-not-disturb work with Doorman. Where no shell asks for that, a notification with Answer and Decline does it.
+It also rings, with feedbackd's ringtone and vibration.
 A call Doorman is screening is not shown there until the caller pressed 1."""
 import subprocess
 from gi.repository import Gio, GLib
@@ -54,7 +55,8 @@ class CallApp:
     def __init__(self, phone, screener, name, bus, rings=True, wake=""):
         """phone: phone.Phone; name(number): the contact's name, or the number."""
         self.phone, self.s, self.name, self.bus, self.wake = phone, screener, name, bus, wake
-        self.woken = False
+        self.woken, self.readers = False, set()               # readers: programs that show our calls themselves
+        screener.carded = lambda: not self.readers and screener.cfg["notify"].strip() == "yes"
         self.shown, self.silent, self.count, self.ticking = {}, set(), 0, False
         self.ringer = Ringer(bus) if rings else None
         self.node = Gio.DBusNodeInfo.new_for_xml(XML)
@@ -100,6 +102,7 @@ class CallApp:
         if rings_in and not self.woken:
             self.show_screen()
         self.woken = rings_in
+        self.card(next((p for p, s in states.items() if s == INCOMING), None))
         if self.ringer:
             self.ringer.ring(ACTIVE not in states.values() and
                              any(s == INCOMING and path not in self.silent for path, s in states.items()))
@@ -107,8 +110,24 @@ class CallApp:
             self.ticking = True
             GLib.timeout_add(300, self._tick)
 
+    def card(self, path):
+        """The ringing call as a notification, unless the shell has a screen for it."""
+        if path is None or self.readers:
+            return self.s.notices.quiet()
+        props = self.shown[path][0]
+
+        def answer(token):
+            self._do(path, "Accept")
+            self.s.show(token=token)
+        self.s.notices.ring(props["DisplayName"] or history.pretty(props["Id"]),
+                            {"answer": answer, "decline": lambda _t: self._do(path, "Hangup"), "default": lambda t: self.s.show(token=t)})
+
     def show_screen(self):
-        """A call must be seen: the screensaver ends, a dark screen lights (`wake`, a command)."""
+        """A call must be seen: the screensaver ends, a dark screen lights. What a desktop does not know it ignores.
+        `wake`, a command, for one that knows none of these."""
+        for name, path, method in (("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "SimulateUserActivity"),
+                                   ("org.kde.Solid.PowerManagement", "/org/kde/Solid/PowerManagement", "wakeup")):
+            self.bus.call(name, path, name, method, None, None, Gio.DBusCallFlags.NO_AUTO_START, 3000, None, None)
         for name, path in (("org.mate.ScreenSaver", "/org/mate/ScreenSaver"), ("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver")):
             self.bus.call(name, path, name, "SetActive", GLib.Variant("(b)", (False,)), None, Gio.DBusCallFlags.NO_AUTO_START,
                           3000, None, None)
@@ -127,7 +146,10 @@ class CallApp:
         self.bus.emit_signal(None, path, interface, name, args)
 
     # ---- asked over the bus ----
-    def _objects(self, _b, _s, _p, _i, _m, _a, call):
+    def _objects(self, _b, sender, _p, _i, _m, _a, call):
+        if sender not in self.readers:
+            self.readers.add(sender)
+            Gio.bus_watch_name_on_connection(self.bus, sender, Gio.BusNameWatcherFlags.NONE, None, lambda *_: self.readers.discard(sender))
         call.return_value(GLib.Variant("(a{oa{sa{sv}}})", ({at: {CALL: variants(p)} for p, at, _r in self.shown.values()},)))
 
     def _value(self, path, key):
@@ -135,6 +157,9 @@ class CallApp:
 
     def _method(self, path, method, args, call):
         call.return_value(None)
+        self._do(path, method, args)
+
+    def _do(self, path, method, args=None):
         if method == "Accept" and path in self.s.calls:
             self.s.take()
         elif method == "Accept":
