@@ -11,7 +11,10 @@ CARD, X = "/usr/lib/doorman/doorman-callcard", ":77"
 WIDE, TALL = 538, 757                                                       # one Surface Duo screen
 GREEN, RED, GRAY = (0x30, 0xb1, 0x58), (0xff, 0x45, 0x3a), (0x3b, 0x3b, 0x3d)      # Answer; Decline and Hang up; Silence
 # as Plasma's own services name them, with Qt's key codes: (who, what, the key, the key's name in X)
-SHORTCUTS = (("kmix", "decrease_volume", 0x01000070, "XF86AudioLowerVolume"), ("org_kde_powerdevil", "PowerOff", 0x010000b7, "XF86PowerOff"))
+SHORTCUTS = (
+    ("kmix", "decrease_volume", 0x01000070, "XF86AudioLowerVolume"),
+    ("org_kde_powerdevil", "Turn Off Screen", 0x010000b7, "XF86PowerOff"),
+)
 
 
 @unittest.skipUnless(shutil.which("kwin_wayland") and os.access(CARD, os.X_OK), "needs KWin and the installed doorman-callcard")
@@ -39,7 +42,8 @@ class PlasmaTest(Fake):
             keys.setShortcut([who, what, who, what], dbus.Array([key], signature="i"), dbus.UInt32(6))
         cls.saver = dbus.Interface(cls.bus.get_object("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver"),
                                    "org.freedesktop.ScreenSaver")
-        cls.saver.Lock(reply_handler=lambda *a: None, error_handler=lambda *a: None)
+        subprocess.run(["dbus-send", "--session", "--dest=org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver",
+                        "org.freedesktop.ScreenSaver.Lock"], check=True)          # its answer comes only when it is unlocked
         time.sleep(6)
 
     @classmethod
@@ -109,7 +113,7 @@ class PlasmaTest(Fake):
             for n, (_who, what, _key, name) in enumerate(SHORTCUTS):
                 with self.subTest(what):
                     before = len(mock.GetCalls())
-                    self.call_in(3 + n, f"silencing-{what}")
+                    self.call_in(3 + n, f"silencing-{name}")
                     subprocess.run(["xdotool", "mousemove", "200", "300", "key", name], check=True)
                     time.sleep(1.5)
                     self.assertEqual([str(c[1]) for c in mock.GetCalls()][before:], ["TriggerFeedback", "EndFeedback"])
