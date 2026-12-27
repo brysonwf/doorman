@@ -15,7 +15,7 @@ VOLUME_DOWN = 0x01000070                                                    # Qt
 
 @unittest.skipUnless(shutil.which("kwin_wayland") and os.access(CARD, os.X_OK), "needs KWin and the installed doorman-callcard")
 class PlasmaTest(Fake):
-    RING = ""
+    RING, NOTIFY = "", "yes"
 
     @classmethod
     def setUpClass(cls):
@@ -43,6 +43,8 @@ class PlasmaTest(Fake):
         saver = dbus.Interface(self.bus.get_object("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver"), "org.freedesktop.ScreenSaver")
         self.assertTrue(saver.GetActive(), "KWin is not locked")
         super().setUp()
+        with open(f"{self.tmp}/doorman.conf", "a", encoding="utf-8") as f:
+            f.write("screen = no\n")
 
     def look(self, name=None):
         """The screen, as {color: the middle of where it is}."""
@@ -70,9 +72,6 @@ class PlasmaTest(Fake):
         self.ring(n)
         time.sleep(4)
         seen = self.look(name)
-        if set(seen) != {GREEN, RED, GRAY}:
-            subprocess.run("ps axo pid,ppid,stat,wchan,args; pgrep -f lib/doorman/doorman-callcard | xargs -I{} gdb -p {} -batch -ex bt", shell=True,
-                           check=False)
         self.assertEqual(set(seen), {GREEN, RED, GRAY}, "no card over the lock")
         return seen
 
