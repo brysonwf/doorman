@@ -37,4 +37,33 @@ check "or the speakers' when the monitor plays" "$(cut -d' ' -f3 "$T/device")" p
 printf '#!/bin/sh\nexec sleep 7.31\n' > "$T/bin/aplay"
 sh "$here/tools/duo2-incall.sh" play "$T/a.wav" & p=$!; sleep 1; kill -TERM $p; wait $p
 check "a stopped greeting is silent" "$(pgrep -f 'sleep 7.31' | wc -l | tr -d ' ')" 0
+# newer kernels: the controls go off when the voice path closes (a change to the speaker), and only root allows them at all.
+# This card remembers its controls; while there is a file "refuse" none can be switched on
+cat > "$T/bin/amixer" <<CARD
+#!/bin/sh
+q=; [ "\$1" = -q ] && { q=1; shift; }; f="$T/ctl-\$(echo "\$4" | tr ' ' _)"
+if [ "\$3" = cget ]; then echo "  : values=\$(cat "\$f" 2>/dev/null || echo off)"; exit 0; fi
+[ "\$5" = 1 ] && [ -e "$T/refuse" ] && exit 1
+[ "\$5" = 1 ] && echo on > "\$f" || echo off > "\$f"
+CARD
+printf '#!/bin/sh\nexec sleep 8.31\n' > "$T/bin/arecord"; chmod +x "$T/bin/arecord"
+mkdir -p "$T/card0/pcm3p/sub0"; echo "state: RUNNING" > "$T/card0/pcm3p/sub0/status"
+rec() { cat "$T/ctl-name=VoiceMMode$1_Incall_Record"; }
+switch() { echo off > "$T/ctl-name=VoiceMMode1_Incall_Record"; echo off > "$T/ctl-name=VoiceMMode2_Incall_Record"; }
+sh "$here/tools/duo2-incall.sh" record "$T/b.wav" 2> "$T/said" & p=$!; sleep 1
+check "a recording is on" "$(rec 1)$(rec 2)" onon
+switch; sleep 1.5; check "and on again after the speaker switch" "$(rec 1)$(rec 2) $(grep -c "is on again" "$T/said")" "onon 1"
+echo closed > "$T/card0/pcm3p/sub0/status"; switch; sleep 1.5; check "not after the call" "$(rec 1)" off
+echo "state: RUNNING" > "$T/card0/pcm3p/sub0/status"; sleep 1.5; kill -INT $p 2>/dev/null; kill -TERM $p; wait $p
+check "stopped, it is off and stays off" "$(rec 1)$(rec 2) $(pgrep -f 'sleep 8.31' | wc -l | tr -d ' ')" "offoff 0"
+sh "$here/tools/duo2-incall.sh" record "$T/b.wav" 2> "$T/said" & p=$!; sleep 1; : > "$T/refuse"; switch; sleep 4
+check "it says so when it cannot" "$(grep -c "does not come on again" "$T/said")" 1; kill -TERM $p; wait $p
+sh "$here/tools/duo2-incall.sh" record "$T/b.wav" 2>/dev/null; check "refused: an error, no silent recording" $? 1
+rm "$T/refuse"; echo N > "$T/allow"
+for what in play say record; do
+  DUO2_ALLOW="$T/allow" sh "$here/tools/duo2-incall.sh" $what "$T/a.wav" 2> "$T/said"
+  check "$what: not allowed by root, and it says why" "$? $(grep -c "allow is off" "$T/said")" "1 1"
+done
+echo Y > "$T/allow"; printf '#!/bin/sh\nexit 0\n' > "$T/bin/aplay"
+DUO2_ALLOW="$T/allow" sh "$here/tools/duo2-incall.sh" play "$T/a.wav"; check "allowed: it plays" $? 0
 exit $fail

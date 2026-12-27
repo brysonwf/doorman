@@ -103,3 +103,10 @@ Build tree: tools/kernel/setup-build.sh (WSL, ~/duo2k): v7.3.4 + OpenDuo's 149 p
   stream (tone or a WAV) and read RTCPeerConnection getStats() inbound-rtp audioLevel for what the Duo plays.
 - Left: the voice patches only exist in the duo2-try kernel (branch voice); OpenDuo's default kernel needs them
   (then: draft the OpenDuo PR, only once complete).
+
+## The root switch (kernels after 2026-12-27)
+`q6voice.incall_audio` (off by default, only root writes it) must be on, or "Incall Music Switch" and "Incall Record" refuse with EPERM. The
+`doorman-surface-duo2` package turns it on (`/usr/lib/modprobe.d/doorman-incall.conf`, and at once when installed) and off again when removed, so
+it has to be installed BEFORE such a kernel. Those kernels also switch both controls off when the voice path closes, at a change to the speaker
+too: `duo2-incall.sh` switches them on again while it plays or records, and says in the log if that fails. Once on, any program that may use the
+sound card can use them, not only Doorman.
