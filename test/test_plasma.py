@@ -22,7 +22,8 @@ class PlasmaTest(Fake):
         super().setUpClass()
         cls.run_dir = tempfile.mkdtemp()
         cls.pictures = os.environ.get("PICTURES") or cls.run_dir
-        env = dict(os.environ, DISPLAY=X, XDG_RUNTIME_DIR=cls.run_dir, XDG_CURRENT_DESKTOP="KDE")
+        env = dict(os.environ, DISPLAY=X, XDG_RUNTIME_DIR=cls.run_dir, XDG_CURRENT_DESKTOP="KDE",
+                   XDG_MENU_PREFIX="plasma-")                             # without it KWin finds no .desktop files, so no permissions
         env.pop("WAYLAND_DISPLAY", None)
         with open(f"{cls.pictures}/kwin.log", "w") as log:
             cls.programs = [subprocess.Popen(["Xvfb", X, "-screen", "0", f"{WIDE}x{TALL}x24"], stderr=subprocess.DEVNULL)]
