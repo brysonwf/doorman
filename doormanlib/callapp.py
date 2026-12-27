@@ -1,10 +1,11 @@
 """Doorman as the phone's call app: it offers what GNOME Calls offers on the session bus (org.gnome.Calls: one object per
 call with State, Accept, Hangup, Silence), so a phone shell's lock screen card, its keys that silence the ringing and its
-do-not-disturb work with Doorman. It also rings, with feedbackd's ringtone and vibration.
+do-not-disturb work with Doorman. Where no shell asks for that, standin.py does it.
+It also rings, with feedbackd's ringtone and vibration.
 A call Doorman is screening is not shown there until the caller pressed 1."""
 import subprocess
 from gi.repository import Gio, GLib
-from . import history
+from . import history, standin
 from .util import log, command
 
 NAME, PATH, CALL = "org.gnome.Calls", "/org/gnome/Calls", "org.gnome.Calls.Call"
@@ -51,10 +52,12 @@ class Ringer:
 
 
 class CallApp:
-    def __init__(self, phone, screener, name, bus, rings=True, wake=""):
+    def __init__(self, phone, screener, name, bus, rings=True, wake="", system=None):
         """phone: phone.Phone; name(number): the contact's name, or the number."""
         self.phone, self.s, self.name, self.bus, self.wake = phone, screener, name, bus, wake
-        self.woken = False
+        self.woken, self.readers = False, set()               # readers: programs that show our calls themselves
+        self.standin = standin.StandIn(bus, screener.notices, self._do, screener.show, system)
+        screener.carded = lambda: not self.readers and screener.cfg["notify"].strip() == "yes"
         self.shown, self.silent, self.count, self.ticking = {}, set(), 0, False
         self.ringer = Ringer(bus) if rings else None
         self.node = Gio.DBusNodeInfo.new_for_xml(XML)
@@ -100,6 +103,11 @@ class CallApp:
         if rings_in and not self.woken:
             self.show_screen()
         self.woken = rings_in
+        if self.readers:                                      # the shell does all this
+            self.standin.update(None, None)
+        else:
+            self.standin.update(*(next(((p, x[0]["DisplayName"], history.pretty(x[0]["Id"])) for p, x in self.shown.items()
+                                        if x[0]["State"] == state), None) for state in (INCOMING, ACTIVE)))
         if self.ringer:
             self.ringer.ring(ACTIVE not in states.values() and
                              any(s == INCOMING and path not in self.silent for path, s in states.items()))
@@ -108,7 +116,9 @@ class CallApp:
             GLib.timeout_add(300, self._tick)
 
     def show_screen(self):
-        """A call must be seen: the screensaver ends, a dark screen lights (`wake`, a command)."""
+        """A call must be seen: the screensaver ends, a dark screen lights. What a desktop does not know it ignores.
+        `wake`, a command, for one that knows none of these."""
+        self.standin.light()
         for name, path in (("org.mate.ScreenSaver", "/org/mate/ScreenSaver"), ("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver")):
             self.bus.call(name, path, name, "SetActive", GLib.Variant("(b)", (False,)), None, Gio.DBusCallFlags.NO_AUTO_START,
                           3000, None, None)
@@ -127,7 +137,10 @@ class CallApp:
         self.bus.emit_signal(None, path, interface, name, args)
 
     # ---- asked over the bus ----
-    def _objects(self, _b, _s, _p, _i, _m, _a, call):
+    def _objects(self, _b, sender, _p, _i, _m, _a, call):
+        if sender not in self.readers:
+            self.readers.add(sender)
+            Gio.bus_watch_name_on_connection(self.bus, sender, Gio.BusNameWatcherFlags.NONE, None, lambda *_: self.readers.discard(sender))
         call.return_value(GLib.Variant("(a{oa{sa{sv}}})", ({at: {CALL: variants(p)} for p, at, _r in self.shown.values()},)))
 
     def _value(self, path, key):
@@ -135,6 +148,9 @@ class CallApp:
 
     def _method(self, path, method, args, call):
         call.return_value(None)
+        self._do(path, method, args)
+
+    def _do(self, path, method, args=None):
         if method == "Accept" and path in self.s.calls:
             self.s.take()
         elif method == "Accept":

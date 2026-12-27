@@ -25,7 +25,7 @@ ModemManager, and on a computer with a SIP line.
   import a `.vcf` file.
 - **Messages as text:** with a speech-to-text command such as [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`transcribe`).
   Then only the text is kept, unless `keep_audio = yes`.
-- **The window** is a phone, one page at a time, without window buttons. On a monitor it opens as big as on
+- **The window** is a phone, one page at a time, with a close button on a monitor only. On a monitor it opens as big as on
   one screen of a Surface Duo, and can be resized. Ctrl+W closes it.
 
 With the `doorman-phone` package it takes the place of GNOME Calls and Chatty. It answers to `org.gnome.Calls` on the session bus,
@@ -83,6 +83,8 @@ seconds for the sound before it speaks. OpenDuo fixed this on 2026-12-24; an old
 
     python3 test/test_doorman.py      # the answering machine, against a fake ModemManager (python-dbusmock)
     python3 test/test_callapp.py      # ringing, the lock screen's interface, talking back, blocking
+    python3 test/test_card.py         # a ringing call as a notification, where the desktop has no call screen
+    python3 test/test_plasma.py       # the call card over the lock of a real KWin (GitHub runs it; needs kwin-wayland, xvfb)
     python3 test/test_window.py       # history, contacts, picture messages, the window
     python3 test/test_loud.py         # a quiet greeting made louder for a cell call
     python3 test/test_reactions.py    # "Liked ..." texts become an emoji on the message

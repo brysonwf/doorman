@@ -1,0 +1,40 @@
+# The call card for KDE Plasma's lock screen: built for arm64 on Debian 13, installed, and tried on Debian's own KWin while it is locked.
+name: plasma
+on:
+  pull_request:
+    paths: ["callcard/**", "doormanlib/standin.py", "doormanlib/callapp.py", "tools/package/**", "test/**", ".github/workflows/plasma.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  callcard:
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: debian:trixie
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends gcc libc6-dev libglib2.0-bin pkg-config libgtk-4-dev libgtk4-layer-shell-dev \
+            kwin-wayland layer-shell-qt qt6-wayland plasma-workspace kde-config-screenlocker xvfb xdotool imagemagick x11-xkb-utils dbus libcap2-bin \
+            python3-gi python3-dbusmock python3-dbus fonts-dejavu-core > /dev/null
+          setcap -r "$(command -v kwin_wayland)" || true   # its real-time right is not to be had in a container
+      - name: Build
+        run: |
+          mkdir -p dist
+          sh callcard/build.sh dist/doorman-callcard
+          CALLCARD=dist/doorman-callcard sh tools/package/build-deb.sh 0.4.9
+          apt-get install -yq --no-install-recommends ./dist/doorman-callcard_0.4.9_arm64.deb
+      - name: A call on the locked screen
+        run: |
+          useradd -m tester; mkdir -p pictures; chown tester pictures
+          su tester -c "PICTURES=$PWD/pictures timeout 600 python3 test/test_plasma.py -v"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: callcard
+          path: |
+            pictures
+            dist/doorman-callcard_*.deb

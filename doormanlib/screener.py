@@ -25,6 +25,7 @@ class Screener:
         self.rung, self.conf = {}, conf                            # calls that just ring
         self.name, self.blocked = lambda number: number, lambda number: False      # the contacts, once there are any
         self.notices = notice.Notices(cfg, self.show)
+        self.carded = lambda: False                                # callapp: it shows a ringing call as a notification
         status.watch(self.calls)
 
     # ---- helpers ----
@@ -63,11 +64,16 @@ class Screener:
         if text and not self.blocked(history.pretty(number)):
             self.notify(text, number, title=self.who(number))
 
-    def show(self, number=None):
-        """Your turn: the window with the call's buttons, or this number's conversation."""
+    def show(self, number=None, token=None):
+        """Your turn: the window with the call's buttons, or this number's conversation. token: from the tap that asked for it,
+        without which some desktops keep a window behind the others."""
         if self.cfg["open"].strip():
             try:
-                subprocess.Popen(command(self.cfg["open"]) + ([f"sms:{number}"] if number else []), stdin=subprocess.DEVNULL)
+                words = command(self.cfg["open"])
+                if token:                                          # systemd-run hands on only what it is told to
+                    words[1:1] = [f"--setenv=XDG_ACTIVATION_TOKEN={token}"] if words[0] == "systemd-run" else []
+                subprocess.Popen(words + ([f"sms:{number}"] if number else []), stdin=subprocess.DEVNULL,
+                                 env=os.environ | ({"XDG_ACTIVATION_TOKEN": token} if token else {}))
             except OSError as e:
                 log(f"could not open the window: {e}")
 
@@ -103,7 +109,8 @@ class Screener:
             os.remove(TAKE)
         except FileNotFoundError:
             pass
-        self.notify(f"{self.who(c['number'])} pressed 1: tap to pick up", c["number"])
+        if not self.carded():                                      # else the call itself is shown, with its buttons
+            self.notify(f"{self.who(c['number'])} pressed 1: tap to pick up", c["number"])
         self.show()
         self.play(cid, "ringing")
         if self.cfg["ring"].strip():                               # else callapp rings
