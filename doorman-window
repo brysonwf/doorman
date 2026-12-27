@@ -79,6 +79,15 @@ class Window(Composer, Adw.ApplicationWindow):
         self.set_visible(False)
         return True
 
+    def come_up(self):
+        """To the front: from the icon, a link or a call. Already in sight, it leaves the cursor where the owner is typing."""
+        away = not self.get_visible()
+        if away:
+            self.refresh()                            # up to date before it shows
+        self.present()
+        if away:
+            self.set_focus(None)                      # or the phone's keyboard would come up over the list
+
     def home(self):
         """Back to the list and the conversation, from the settings or a contact."""
         for view in (self.inner, self.nav):
@@ -240,11 +249,7 @@ def main():
         win = (app.get_windows() or [None])[0] or Window(app, messages, a.config)
         if "background:1" in asked:                   # only made ready: it shows when it is asked for
             return 0
-        if not win.get_visible():
-            win.refresh()                             # it was put away: bring it up to date before it shows
-        win.present()
-        if os.environ.get("WAYLAND_DISPLAY"):
-            win.set_focus(None)                       # or the phone's keyboard would come up over the list
+        win.come_up()
         win.asked(asked)
         if a.contact:
             win.split.set_show_content(True)

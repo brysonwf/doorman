@@ -104,9 +104,14 @@ def use(app):
     assert win.activate_action("window.close", None)            # what Ctrl+W does
     wait()
     assert not win.get_visible()
-    win.present()
+    win.come_up()
     wait()
-    assert win.get_visible() and at_bottom(win)
+    assert win.get_visible() and at_bottom(win) and win.get_focus() is None, win.get_focus()
+    win.entry.grab_focus()
+    typing = win.get_focus()
+    win.come_up()                                               # a call, while the owner types
+    wait()
+    assert typing and win.get_focus() is typing, win.get_focus()
     print("all good", flush=True)
     os._exit(0)
 

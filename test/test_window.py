@@ -176,8 +176,17 @@ class WindowTest(unittest.TestCase):
 
     def test_using_it(self):
         env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+        self.use(env, "xvfb-run", "-a", "-s", "-screen 0 1280x1024x24")
+
+    @unittest.skipUnless(os.environ.get("WAYLAND_DISPLAY"), "needs a Wayland display (WSL has one)")
+    def test_using_it_without_x11(self):
+        there = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), os.environ["WAYLAND_DISPLAY"])
+        env = {k: v for k, v in os.environ.items() if k != "DISPLAY"}
+        self.use(env | {"WAYLAND_DISPLAY": there, "GDK_BACKEND": "wayland"})
+
+    def use(self, env, *display):
         env |= {"XDG_RUNTIME_DIR": tempfile.mkdtemp(), "ADW_DISABLE_PORTAL": "1", "GDK_DEBUG": "no-portals"}
-        done = subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1280x1024x24", "dbus-run-session", "--", "python3",
+        done = subprocess.run([*display, "dbus-run-session", "--", "python3",
                                os.path.join(HERE, "use_window.py")], env=env, capture_output=True, text=True, timeout=90)
         self.assertIn("all good", done.stdout, done.stdout + done.stderr)
 
