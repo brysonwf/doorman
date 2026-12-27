@@ -89,7 +89,7 @@ seconds for the sound before it speaks. OpenDuo fixed this on 2026-12-24; an old
     python3 test/test_loud.py         # a quiet greeting made louder for a cell call
     python3 test/test_reactions.py    # "Liked ..." texts become an emoji on the message
     python3 test/test_sip.py          # real SIP calls from an Asterisk PBX (see its docstring)
-    sh test/test_incall.sh            # the Duo 2: the greeting waits for the call's sound path
+    sh test/test_incall.sh            # the Duo 2: sound into calls and recording them, without a phone
 
 `tools/window-demo.sh OUT.png idle` draws the window with sample data.
 

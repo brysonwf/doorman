@@ -16,8 +16,16 @@ PATHS=${DUO2_VOICE_PATH:-VoiceMMode1 VoiceMMode2}
 set_ctl() { amixer -q -c "$CARD" cset "name=$1" "$2"; }
 
 FE=MultiMedia3 PCM=2 OUT=      # what plays into the call; OUT: that front end's own output, off meanwhile
-music() { set_ctl "Incall_Music Audio Mixer $FE" "$1" || return; for p in $PATHS; do set_ctl "$p Incall Music Switch" "$1"; done; }
-record_on() { set_ctl "MultiMedia3 Mixer VOC_REC_DL" "$1" || return; for p in $PATHS; do set_ctl "$p Incall Record" "$2"; done; }
+paths() { ok=1; for p in $PATHS; do set_ctl "$p $1" "$2" && ok=0; done; return $ok; }      # one of them carries the call
+music() { set_ctl "Incall_Music Audio Mixer $FE" "$1" && paths "Incall Music Switch" "$1"; }
+record_on() { set_ctl "MultiMedia3 Mixer VOC_REC_DL" "$1" && paths "Incall Record" "$1"; }
+# Newer kernels let only root allow this (q6voice.incall_audio); the doorman-surface-duo2 package does. Older ones have no such file.
+ALLOW=${DUO2_ALLOW:-/sys/module/q6voice/parameters/incall_audio}
+allowed() {
+  [ -r "$ALLOW" ] || return 0
+  case $(cat "$ALLOW") in 1 | Y | y) return 0 ;; esac
+  echo "$0: the kernel does not allow sound into calls or recording them: $ALLOW is off" >&2; return 1
+}
 # The caller hears nothing before OpenDuo's duo2-callaudio has opened the call's voice path (PCM 3 or 4). A call that woke
 # the phone got it 12 s late (2026-12-22) and the whole greeting was lost: wait for it, 15 s at most.
 ASOUND=${DUO2_ASOUND:-/proc/asound}
@@ -44,31 +52,50 @@ pick_quiet() {
   done
   echo "$0: no quiet front end, the reply is not said" >&2; return 1
 }
+# Those kernels also switch it off when the voice path closes, and changing to the speaker or back closes it for a moment.
+# Runs beside the sound: keep music "Incall Music Switch" | keep record_on "Incall Record"
+keep() {
+  trap 'exit 0' TERM; tries=0
+  while [ $tries -lt 5 ]; do
+    sleep 0.5 & wait $!                                      # to be stopped at once; a switch under way is finished first
+    path_open || continue
+    off=1; for p in $PATHS; do is_on "$p $2" && off=0; done
+    if [ $off = 0 ]; then tries=0
+    elif "$1" 1; then echo "$0: the voice path was opened anew, $2 is on again" >&2
+    else tries=$((tries + 1)); fi
+  done
+  echo "$0: $2 went off during the call and does not come on again" >&2
+}
+unkeep() { kill -TERM $keeper 2>/dev/null; wait $keeper; }
 quiet() { music 0; [ -z "$OUT" ] || set_ctl "$OUT" 1; }
 # stopped at once: a shell waiting for aplay would let it play on, and its front end would stay taken
 sound() {
   music 1 || { quiet; return 1; }
   aplay -q -D "plughw:$CARD,$PCM" "$1" & pid=$!          # aplay takes the format from the WAV header
-  trap 'kill -TERM $pid 2>/dev/null; wait $pid; quiet; exit 0' INT TERM
-  wait $pid; rc=$?; quiet; return $rc
+  keep music "Incall Music Switch" & keeper=$!
+  trap 'kill -TERM $pid 2>/dev/null; wait $pid; unkeep; quiet; exit 0' INT TERM
+  wait $pid; rc=$?; unkeep; quiet; return $rc
 }
-off() { music 0 2>/dev/null; record_on 0 0 2>/dev/null; }
+off() { music 0 2>/dev/null; record_on 0 2>/dev/null; }
 
 case "${1:-}" in
   play)
     [ -f "${2:-}" ] || { echo "usage: $0 play <file.wav>" >&2; exit 2; }
+    allowed || exit 1
     wait_path; sound "$2"; exit ;;
   say)
     [ -f "${2:-}" ] || { echo "usage: $0 say <file.wav>" >&2; exit 2; }
+    allowed || exit 1
     wait_path; pick_quiet && sound "$2"; exit ;;
   record)
     [ -n "${2:-}" ] || { echo "usage: $0 record <file.wav>" >&2; exit 2; }
-    record_on 1 1 || exit 1
+    allowed && record_on 1 || exit 1
     arecord -q -D "plughw:$CARD,2" -r 16000 -c 1 -f S16_LE "$2" & pid=$!
     # Doorman stops a recording with SIGINT; a background arecord ignores SIGINT (POSIX), so TERM it (it still
     # finishes the WAV), then route off
-    trap 'kill -TERM $pid 2>/dev/null; wait $pid; record_on 0 0; exit 0' INT TERM
-    wait $pid; record_on 0 0 ;;
+    keep record_on "Incall Record" & keeper=$!
+    trap 'kill -TERM $pid 2>/dev/null; wait $pid; unkeep; record_on 0; exit 0' INT TERM
+    wait $pid; unkeep; record_on 0 ;;
   off) off ;;
   *) echo "usage: $0 play <file.wav> | say <file.wav> | record <file.wav> | off" >&2; exit 2 ;;
 esac

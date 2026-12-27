@@ -101,6 +101,14 @@ install -m 755 "$here/tools/duo2-incall.sh" "$d/usr/lib/doorman/duo2-incall.sh"
 install -D -m 755 "$here/packaging/duo-session-hook" "$d/usr/local/lib/duo-wc/session.d/60-doorman"
 install -D -m 644 "$here/packaging/duo2-ring.conf" "$d/etc/pipewire/client.conf.d/60-doorman-ring.conf"
 printf '/etc/doorman/doorman.conf\n/etc/pipewire/client.conf.d/60-doorman-ring.conf\n' > "$d/DEBIAN/conffiles"
+# Newer kernels let nothing play into calls or record them unless root allows it. Installing this package is that yes: at every start,
+# and now if the kernel runs already; removing it takes it back. An older kernel only logs that it does not know the option
+install -d "$d/usr/lib/modprobe.d"
+printf '# Doorman: its greeting into calls, and callers'"'"' messages\noptions q6voice incall_audio=1\n' > "$d/usr/lib/modprobe.d/doorman-incall.conf"
+allow='p=/sys/module/q6voice/parameters/incall_audio; [ ! -w $p ] || echo'
+printf '#!/bin/sh\n[ "$1" = configure ] || exit 0\n%s 1 > $p || true\n' "$allow" > "$d/DEBIAN/postinst"
+printf '#!/bin/sh\n[ "$1" = remove ] || exit 0\n%s 0 > $p || true\n' "$allow" > "$d/DEBIAN/postrm"
+chmod 755 "$d/DEBIAN/postinst" "$d/DEBIAN/postrm"
 cat > "$d/DEBIAN/control" <<CTL
 Package: doorman-surface-duo2
 Version: $V
@@ -112,6 +120,7 @@ Priority: optional
 Description: Doorman call audio for the Surface Duo 2 (OpenDuo)
  Sends Doorman's greeting into cell calls and records the caller through the DSP's
  in-call music / in-call record (needs the OpenDuo kernel with those patches).
+ Allows exactly that in kernels that keep it off (q6voice.incall_audio).
  The ring comes out of the phone, also while a monitor plays everything else.
 CTL
 dpkg-deb --root-owner-group --build "$d" "$out/doorman-surface-duo2_${V}_all.deb" >/dev/null
