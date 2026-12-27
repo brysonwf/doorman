@@ -2,7 +2,7 @@
 Type=Application
 Name=Doorman
 Comment=Calls, texts and voicemail in one place
-Exec=doorman-window --icon %u
+Exec=doorman-window %u
 MimeType=x-scheme-handler/tel;x-scheme-handler/sms;
 Icon=app.doorman
 StartupWMClass=app.doorman.Window

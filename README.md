@@ -25,8 +25,8 @@ ModemManager, and on a computer with a SIP line.
   import a `.vcf` file.
 - **Messages as text:** with a speech-to-text command such as [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`transcribe`).
   Then only the text is kept, unless `keep_audio = yes`.
-- **The window** is a phone, one page at a time, on a big monitor too: 420 x 840 there, without window buttons. Its icon opens it,
-  and closes it when it is in front; so do Ctrl+W and Alt+F4.
+- **The window** is a phone, one page at a time, without window buttons. On a desktop,
+  [Hingeboard](https://github.com/brysonwf/hingeboard)'s dock gives it its size and place, and shows and hides it. Ctrl+W closes it.
 
 With the `doorman-phone` package it takes the place of GNOME Calls and Chatty. It answers to `org.gnome.Calls` on the session bus,
 so the lock screen's call card, the keys that silence a ring and the ringtone setting keep working.
