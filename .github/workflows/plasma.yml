@@ -18,7 +18,7 @@ jobs:
         run: |
           apt-get update -q
           DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends gcc libc6-dev pkg-config libgtk-4-dev \
-            kwin-wayland plasma-workspace kde-config-screenlocker xvfb xdotool imagemagick x11-xkb-utils dbus libcap2-bin \
+            kwin-wayland layer-shell-qt qt6-wayland gdb procps plasma-workspace kde-config-screenlocker xvfb xdotool imagemagick x11-xkb-utils dbus libcap2-bin \
             python3-gi python3-dbusmock python3-dbus fonts-dejavu-core > /dev/null
           setcap -r "$(command -v kwin_wayland)" || true   # its real-time right is not to be had in a container
       - name: Build

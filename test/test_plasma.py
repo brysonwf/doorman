@@ -70,6 +70,9 @@ class PlasmaTest(Fake):
         self.ring(n)
         time.sleep(4)
         seen = self.look(name)
+        if set(seen) != {GREEN, RED, GRAY}:
+            subprocess.run("ps axo pid,ppid,stat,wchan,args; pgrep -f lib/doorman/doorman-callcard | xargs -I{} gdb -p {} -batch -ex bt", shell=True,
+                           check=False)
         self.assertEqual(set(seen), {GREEN, RED, GRAY}, "no card over the lock")
         return seen
 
