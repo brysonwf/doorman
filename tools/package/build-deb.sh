@@ -99,7 +99,8 @@ install -d "$d/DEBIAN" "$d/etc/doorman" "$d/usr/lib/doorman"
 install -m 644 "$here/packaging/surface-duo2.conf" "$d/etc/doorman/doorman.conf"
 install -m 755 "$here/tools/duo2-incall.sh" "$d/usr/lib/doorman/duo2-incall.sh"
 install -D -m 755 "$here/packaging/duo-session-hook" "$d/usr/local/lib/duo-wc/session.d/60-doorman"
-printf '/etc/doorman/doorman.conf\n' > "$d/DEBIAN/conffiles"
+install -D -m 644 "$here/packaging/duo2-ring.conf" "$d/etc/pipewire/client.conf.d/60-doorman-ring.conf"
+printf '/etc/doorman/doorman.conf\n/etc/pipewire/client.conf.d/60-doorman-ring.conf\n' > "$d/DEBIAN/conffiles"
 cat > "$d/DEBIAN/control" <<CTL
 Package: doorman-surface-duo2
 Version: $V
@@ -111,6 +112,7 @@ Priority: optional
 Description: Doorman call audio for the Surface Duo 2 (OpenDuo)
  Sends Doorman's greeting into cell calls and records the caller through the DSP's
  in-call music / in-call record (needs the OpenDuo kernel with those patches).
+ The ring comes out of the phone, also while a monitor plays everything else.
 CTL
 dpkg-deb --root-owner-group --build "$d" "$out/doorman-surface-duo2_${V}_all.deb" >/dev/null
 ls -la "$out"

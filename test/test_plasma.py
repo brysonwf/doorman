@@ -18,8 +18,8 @@ SHORTCUTS = (
 
 
 @unittest.skipUnless(shutil.which("kwin_wayland") and os.access(CARD, os.X_OK), "needs KWin and the installed doorman-callcard")
-class PlasmaTest(Fake):
-    RING, NOTIFY = "", "yes"
+class Desktop(Fake):
+    RING, NOTIFY, OUTPUTS = "", "yes", 1
 
     @classmethod
     def setUpClass(cls):
@@ -33,7 +33,7 @@ class PlasmaTest(Fake):
             cls.programs = [subprocess.Popen(["Xvfb", X, "-screen", "0", f"{WIDE}x{TALL}x24"], stderr=subprocess.DEVNULL)]
             time.sleep(2)
             cls.programs.append(subprocess.Popen(["kwin_wayland", "--x11-display", X, "--width", str(WIDE), "--height", str(TALL),
-                                                  "--socket", "card-test"], env=env, stdout=log, stderr=log))
+                                                  "--socket", "card-test", "--output-count", str(cls.OUTPUTS)], env=env, stdout=log, stderr=log))
         os.environ.update(DISPLAY=X, WAYLAND_DISPLAY=f"{cls.run_dir}/card-test")
         time.sleep(4)
         keys = dbus.Interface(cls.bus.get_object("org.kde.kglobalaccel", "/kglobalaccel"), "org.kde.KGlobalAccel")
@@ -80,6 +80,8 @@ class PlasmaTest(Fake):
         subprocess.run(["xdotool", "mousemove", str(x), str(y - 12), "sleep", ".2", "click", "1"], check=True)
         time.sleep(1.5)
 
+
+class LockedTest(Desktop):
     def call_in(self, n, name):
         self.assertEqual(self.look(f"{name}-before"), {})
         self.ring(n)
@@ -129,6 +131,42 @@ class PlasmaTest(Fake):
         copy = f"{self.tmp}/doorman-callcard"
         shutil.copy(CARD, copy)
         self.assertEqual(subprocess.run([copy, "Nobody"], env=dict(self.env), stdin=subprocess.DEVNULL, timeout=20, check=False).returncode, 3)
+
+
+class TwoScreensTest(Desktop):
+    OUTPUTS = 2
+
+    def outputs(self, *what):
+        env = dict(os.environ, XDG_RUNTIME_DIR=self.run_dir, WAYLAND_DISPLAY="card-test", QT_QPA_PLATFORM="wayland", XDG_CURRENT_DESKTOP="KDE",
+                   XDG_SESSION_TYPE="wayland", KSCREEN_BACKEND="kwayland")
+        done = subprocess.run(["kscreen-doctor", *what], env=env, capture_output=True, text=True, timeout=20, check=False)
+        time.sleep(3)
+        return done.stdout + done.stderr
+
+    def cards(self):
+        return subprocess.run(["pgrep", "-f", CARD], capture_output=True, text=True, check=False).stdout.split()
+
+    def test_its_screen_goes_and_comes_back_while_it_rings(self):
+        """The phone is opened or closed, or the monitor unplugged. The outputs are windows side by side in X."""
+        self.assertEqual(self.look(), {})
+        self.ring(9)
+        time.sleep(4)
+        [first] = self.cards()
+        names = [w for w in self.outputs("-o").split() if w.startswith("X11-")]
+        print("outputs:", names)
+        try:
+            for name in names:                                              # one after the other; the card is on one of them
+                print(self.outputs(f"output.{name}.disable"))
+                self.assertEqual(len(self.cards()), 1, f"no card without {name}")
+                self.look(f"without-{name}")
+                self.outputs(f"output.{name}.enable")
+                self.assertEqual(len(self.cards()), 1, f"no card with {name} again")
+            self.assertNotEqual(self.cards(), [first], "it never lost its screen: this tests nothing")
+            self.assertEqual(self.called(), [])                             # it still rings
+        finally:
+            self.caller("StateChanged", "iiu", [3, 7, 0])
+            time.sleep(1.5)
+        self.assertEqual(self.cards(), [])
 
 
 if __name__ == "__main__":

@@ -139,6 +139,16 @@ class CardTest(Fake):
         time.sleep(1.5)
         self.assertEqual((len(self.said()), len(self.cards())), (1, 1))
 
+    def test_locked_and_its_screen_goes_the_card_comes_back(self):
+        self.ring(9)
+        time.sleep(1.2)
+        self.assertEqual(len(self.said()), 1)
+        subprocess.run(["pkill", "-f", f"{self.cards_dir}/card"], check=True)
+        time.sleep(1.5)
+        self.assertEqual((self.said(), self.cards()), (["(555) 555-0123 "] * 2, []))
+        self.press("answer")
+        self.assertIn("Accept", self.called())
+
     def test_locking_and_unlocking_during_a_call(self):
         self.ring(8)
         time.sleep(1)
