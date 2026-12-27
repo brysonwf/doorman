@@ -1,11 +1,11 @@
 """Doorman as the phone's call app: it offers what GNOME Calls offers on the session bus (org.gnome.Calls: one object per
 call with State, Accept, Hangup, Silence), so a phone shell's lock screen card, its keys that silence the ringing and its
-do-not-disturb work with Doorman. Where no shell asks for that, a notification with Answer and Decline does it.
+do-not-disturb work with Doorman. Where no shell asks for that, standin.py does it.
 It also rings, with feedbackd's ringtone and vibration.
 A call Doorman is screening is not shown there until the caller pressed 1."""
 import subprocess
 from gi.repository import Gio, GLib
-from . import history
+from . import history, standin
 from .util import log, command
 
 NAME, PATH, CALL = "org.gnome.Calls", "/org/gnome/Calls", "org.gnome.Calls.Call"
@@ -52,10 +52,11 @@ class Ringer:
 
 
 class CallApp:
-    def __init__(self, phone, screener, name, bus, rings=True, wake=""):
+    def __init__(self, phone, screener, name, bus, rings=True, wake="", system=None):
         """phone: phone.Phone; name(number): the contact's name, or the number."""
         self.phone, self.s, self.name, self.bus, self.wake = phone, screener, name, bus, wake
         self.woken, self.readers = False, set()               # readers: programs that show our calls themselves
+        self.standin = standin.StandIn(bus, screener.notices, self._do, screener.show, system)
         screener.carded = lambda: not self.readers and screener.cfg["notify"].strip() == "yes"
         self.shown, self.silent, self.count, self.ticking = {}, set(), 0, False
         self.ringer = Ringer(bus) if rings else None
@@ -102,7 +103,11 @@ class CallApp:
         if rings_in and not self.woken:
             self.show_screen()
         self.woken = rings_in
-        self.card(next((p for p, s in states.items() if s == INCOMING), None))
+        if self.readers:                                      # the shell does all this
+            self.standin.update(None, None)
+        else:
+            self.standin.update(*(next(((p, x[0]["DisplayName"], history.pretty(x[0]["Id"])) for p, x in self.shown.items()
+                                        if x[0]["State"] == state), None) for state in (INCOMING, ACTIVE)))
         if self.ringer:
             self.ringer.ring(ACTIVE not in states.values() and
                              any(s == INCOMING and path not in self.silent for path, s in states.items()))
@@ -110,24 +115,10 @@ class CallApp:
             self.ticking = True
             GLib.timeout_add(300, self._tick)
 
-    def card(self, path):
-        """The ringing call as a notification, unless the shell has a screen for it."""
-        if path is None or self.readers:
-            return self.s.notices.quiet()
-        props = self.shown[path][0]
-
-        def answer(token):
-            self._do(path, "Accept")
-            self.s.show(token=token)
-        self.s.notices.ring(props["DisplayName"] or history.pretty(props["Id"]),
-                            {"answer": answer, "decline": lambda _t: self._do(path, "Hangup"), "default": lambda t: self.s.show(token=t)})
-
     def show_screen(self):
         """A call must be seen: the screensaver ends, a dark screen lights. What a desktop does not know it ignores.
         `wake`, a command, for one that knows none of these."""
-        for name, path, method in (("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "SimulateUserActivity"),
-                                   ("org.kde.Solid.PowerManagement", "/org/kde/Solid/PowerManagement", "wakeup")):
-            self.bus.call(name, path, name, method, None, None, Gio.DBusCallFlags.NO_AUTO_START, 3000, None, None)
+        self.standin.light()
         for name, path in (("org.mate.ScreenSaver", "/org/mate/ScreenSaver"), ("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver")):
             self.bus.call(name, path, name, "SetActive", GLib.Variant("(b)", (False,)), None, Gio.DBusCallFlags.NO_AUTO_START,
                           3000, None, None)

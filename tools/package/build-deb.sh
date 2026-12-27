@@ -2,6 +2,7 @@
 # Builds Debian packages (OpenDuo / Debian 13, Mobian, any Debian phone) into dist/:
 #   doorman_<ver>_all.deb               Doorman + the "Call screening" switch + user service (+ prompts if sounds/ exists)
 #   doorman-surface-duo2_<ver>_all.deb  Surface Duo 2 call-audio defaults (/etc/doorman/doorman.conf + helper)
+#   doorman-callcard_<ver>_<arch>.deb   the call on KDE Plasma's lock screen; only with CALLCARD=<what callcard/build.sh made>
 # Usage (Linux/WSL with dpkg-deb): sh tools/package/build-deb.sh [version]
 # Prompts: make sounds/ first with tools/make-sounds.mjs (not in git), or the package ships none.
 set -eu
@@ -29,7 +30,7 @@ Architecture: all
 Maintainer: Doorman <doorman@localhost>
 Depends: python3, python3-gi, gir1.2-glib-2.0, modemmanager, libnotify-bin, gir1.2-gtk-4.0, gir1.2-adw-1
 Recommends: flite, feedbackd, mmsd-tng, pipewire-bin | pulseaudio-utils, alsa-utils
-Suggests: baresip
+Suggests: baresip, doorman-callcard
 Section: comm
 Priority: optional
 Description: call screener / answering machine for Linux phones
@@ -39,7 +40,8 @@ Description: call screener / answering machine for Linux phones
 CTL
 dpkg-deb --root-owner-group --build "$p" "$out/doorman_${V}_all.deb" >/dev/null
 
-# doorman-phone: instead of GNOME Calls and Chatty, where a phone's own packages ask for those two by name
+# doorman-phone: instead of GNOME Calls and Chatty, where a phone's own packages ask for those two by name. KDE's dialer and its text
+# app start background programs that ring and take the texts too, so not beside those
 m=$tmp/phone
 install -d "$m/DEBIAN" "$m/usr/bin" "$m/usr/share/dbus-1/services"
 install -m 755 "$here/packaging/gnome-calls" "$m/usr/bin/gnome-calls"
@@ -56,7 +58,7 @@ Architecture: all
 Maintainer: Doorman <doorman@localhost>
 Depends: doorman (= $V), feedbackd, mmsd-tng, flite
 Provides: gnome-calls, chatty
-Conflicts: gnome-calls, chatty
+Conflicts: gnome-calls, chatty, plasma-dialer, spacebar
 Replaces: gnome-calls, chatty
 Section: comm
 Priority: optional
@@ -65,6 +67,32 @@ Description: Doorman as the phone's own calls and messages app
  opens phone-number links, and sends and receives texts and picture messages.
 CTL
 dpkg-deb --root-owner-group --build "$m" "$out/doorman-phone_${V}_all.deb" > /dev/null
+
+if [ -n "${CALLCARD:-}" ]; then
+	c=$tmp/callcard
+	case $(od -An -tx1 -j18 -N1 "$CALLCARD" | tr -d ' ') in # the machine it was built for, from its ELF header
+	b7) arch=arm64 ;;
+	3e) arch=amd64 ;;
+	*) echo "$CALLCARD: not for arm64 or amd64" >&2; exit 1 ;;
+	esac
+	install -d "$c/DEBIAN"
+	install -D -m 755 "$CALLCARD" "$c/usr/lib/doorman/doorman-callcard"
+	install -D -m 644 "$here/callcard/app.doorman.CallCard.desktop" "$c/usr/share/applications/app.doorman.CallCard.desktop"
+	cat > "$c/DEBIAN/control" <<CTL
+Package: doorman-callcard
+Version: $V
+Architecture: $arch
+Maintainer: Doorman <doorman@localhost>
+Depends: libc6, libgtk-4-1 (>= 4.12), libwayland-client0
+Enhances: doorman, kwin-wayland
+Section: comm
+Priority: optional
+Description: Doorman's ringing call on KDE Plasma's lock screen
+ Shows who calls, with Answer, Decline and Silence, and Hang up afterwards, while
+ the phone stays locked. Uses Plasma's own permission for it, and nothing else.
+CTL
+	dpkg-deb --root-owner-group --build "$c" "$out/doorman-callcard_${V}_$arch.deb" > /dev/null
+fi
 
 d=$tmp/duo2
 install -d "$d/DEBIAN" "$d/etc/doorman" "$d/usr/lib/doorman"
