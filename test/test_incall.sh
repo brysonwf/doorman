@@ -64,7 +64,8 @@ sh "$here/tools/duo2-incall.sh" record "$T/b.wav" 2>/dev/null; check "refused: a
 # newest: nothing is switched on before the path is open, and maybe only one of the two is
 rm "$T/refuse"; : > "$T/strict"; : > "$T/one"; echo closed > "$T/card0/pcm3p/sub0/status"
 sh "$here/tools/duo2-incall.sh" record "$T/b.wav" 2> "$T/said" & p=$!; sleep 1; before=$(rec 1)
-echo "state: RUNNING" > "$T/card0/pcm3p/sub0/status"; sleep 1; check "a recording waits for the voice path, one is enough" "$before $(rec 1)$(rec 2)" "off onoff"
+echo "state: RUNNING" > "$T/card0/pcm3p/sub0/status"; sleep 1
+check "a recording waits for the voice path, one is enough" "$before $(rec 1)$(rec 2)" "off onoff"
 kill -TERM $p; wait $p; rm "$T/strict" "$T/one"; echo N > "$T/allow"
 for what in play say record; do
   DUO2_ALLOW="$T/allow" sh "$here/tools/duo2-incall.sh" $what "$T/a.wav" 2> "$T/said"
