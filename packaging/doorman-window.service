@@ -1,0 +1,12 @@
+# The desktop starts it (doorman-ready.desktop; on the Duo 2 duo-session-hook), once there is a screen to open it on.
+[Unit]
+Description=Doorman's window, ready and hidden, so that a call or a tap shows it at once
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/doorman-window --background
+Restart=always
+# soon after a crash, seldom while there is no screen
+RestartSec=2
+RestartSteps=6
+RestartMaxDelaySec=120

@@ -17,10 +17,19 @@ def page(path):
     cfg = load_config(path)
     out = Adw.PreferencesPage(title="Doorman", icon_name="call-start-symbolic")
 
+    waiting = []
+
     def changed(key, value):
         write(path, key, value)
+        while waiting:                                           # one start for a row of clicks
+            GLib.source_remove(waiting.pop())
+        waiting.append(GLib.timeout_add(1000, restart))
+
+    def restart():
+        waiting.clear()
         if not history.now():                                    # it reads these at the start; never amid a call
             subprocess.Popen(["systemctl", "--user", "try-restart", "doorman.service"])
+        return False
 
     calls = Adw.PreferencesGroup(title="Call screening")
     screen = Adw.SwitchRow(title="Screen calls",

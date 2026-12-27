@@ -257,7 +257,7 @@ def main():
             GLib.timeout_add(2600, lambda: app.quit() if splash.save_png(win, a.screenshot) else True)   # after the splash
         return 0
     app.connect("command-line", activate)
-    onescreen.take_over(app)
+    onescreen.take_over(app, a.background)
     app.set_accels_for_action("window.close", ["<Control>w"])
     return app.run([sys.argv[0], *words])
 

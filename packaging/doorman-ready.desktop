@@ -2,7 +2,7 @@
 Type=Application
 Name=Doorman (ready)
 Comment=Makes Doorman's window ready when the desktop starts, so that opening it is instant
-Exec=doorman-window --background
+Exec=systemctl --user restart doorman-window.service
 Icon=app.doorman
 NoDisplay=true
 X-GNOME-Autostart-enabled=true
