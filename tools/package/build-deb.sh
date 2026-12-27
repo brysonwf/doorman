@@ -83,7 +83,7 @@ Package: doorman-callcard
 Version: $V
 Architecture: $arch
 Maintainer: Doorman <doorman@localhost>
-Depends: libc6, libgtk-4-1 (>= 4.12), libwayland-client0
+Depends: libc6, libgtk-4-1 (>= 4.12), libgtk4-layer-shell0, libwayland-client0
 Enhances: doorman, kwin-wayland
 Section: comm
 Priority: optional

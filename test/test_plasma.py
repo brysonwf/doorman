@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fakes import Fake
 
 CARD, X = "/usr/lib/doorman/doorman-callcard", ":77"
-WIDE, TALL = 538, 757                                                       # one Surface Duo screen
+WIDE, TALL = 1200, 900                                                      # a monitor: the card takes its corner
 GREEN, RED, GRAY = (0x30, 0xb1, 0x58), (0xff, 0x45, 0x3a), (0x3b, 0x3b, 0x3d)      # Answer; Decline and Hang up; Silence
 # as Plasma's own services name them, with Qt's key codes: (who, what, the key, the key's name in X)
 SHORTCUTS = (
@@ -42,8 +42,8 @@ class PlasmaTest(Fake):
             keys.setShortcut([who, what, who, what], dbus.Array([key], signature="i"), dbus.UInt32(6))
         cls.saver = dbus.Interface(cls.bus.get_object("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver"),
                                    "org.freedesktop.ScreenSaver")
-        subprocess.run(["dbus-send", "--session", "--dest=org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver",
-                        "org.freedesktop.ScreenSaver.Lock"], check=True)          # its answer comes only when it is unlocked
+        cls.programs.append(subprocess.Popen(["gdbus", "call", "--session", "-d", "org.freedesktop.ScreenSaver", "-o", "/org/freedesktop/ScreenSaver",
+                                              "-m", "org.freedesktop.ScreenSaver.Lock"], stdout=subprocess.DEVNULL))      # answers when unlocked
         time.sleep(6)
 
     @classmethod
@@ -86,6 +86,7 @@ class PlasmaTest(Fake):
         time.sleep(4)
         seen = self.look(name)
         self.assertEqual(set(seen), {GREEN, RED, GRAY}, "no card over the lock")
+        self.assertGreater(min(x for x, _y in seen.values()), WIDE - 24 - 538, "the card is not in the corner")
         return seen
 
     def test_answer_and_hang_up_over_the_lock(self):

@@ -9,6 +9,7 @@
  * doorman-callcard NAME [NUMBER] [--active]      exit 3: this desktop does not let it show over the lock
  */
 #include <gtk/gtk.h>
+#include <gtk4-layer-shell/gtk4-layer-shell.h>
 #include <gdk/wayland/gdkwayland.h>
 #include <glib-unix.h>
 #include <stdlib.h>
@@ -106,6 +107,39 @@ static GtkWidget *text(GtkWidget *box, const char *words, const char *look)
 	return l;
 }
 
+/* On a big screen the size Doorman opens at, in the corner; on the phone's own panel all of it. */
+static void place(GtkWindow *window, GdkDisplay *display)
+{
+	GListModel *monitors = gdk_display_get_monitors(display);
+	GdkMonitor *big = NULL;
+	guint i;
+
+	for (i = 0; i < g_list_model_get_n_items(monitors) && !big; i++) {
+		g_autoptr(GdkMonitor) monitor = g_list_model_get_item(monitors, i);
+		const char *connector = gdk_monitor_get_connector(monitor);
+
+		if (connector && !g_str_has_prefix(connector, "DSI") && !g_str_has_prefix(connector, "eDP"))
+			big = monitor;                          /* the display keeps it */
+	}
+	gtk_layer_init_for_window(window);
+	gtk_layer_set_layer(window, GTK_LAYER_SHELL_LAYER_OVERLAY);
+	gtk_layer_set_namespace(window, "doorman-callcard");
+	gtk_layer_set_keyboard_mode(window, GTK_LAYER_SHELL_KEYBOARD_MODE_NONE); /* typing goes on where it was */
+	gtk_layer_set_anchor(window, GTK_LAYER_SHELL_EDGE_RIGHT, TRUE);
+	gtk_layer_set_anchor(window, GTK_LAYER_SHELL_EDGE_BOTTOM, TRUE);
+	if (big) {
+		gtk_layer_set_monitor(window, big);
+		gtk_layer_set_margin(window, GTK_LAYER_SHELL_EDGE_RIGHT, 24);
+		gtk_layer_set_margin(window, GTK_LAYER_SHELL_EDGE_BOTTOM, 24);
+		gtk_widget_set_size_request(GTK_WIDGET(window), 538, 709); /* SIZE in doormanlib/phoneshape.py */
+		gtk_widget_add_css_class(GTK_WIDGET(window), "small");
+	} else {
+		gtk_layer_set_anchor(window, GTK_LAYER_SHELL_EDGE_LEFT, TRUE);
+		gtk_layer_set_anchor(window, GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+		gtk_layer_set_exclusive_zone(window, -1);       /* over Plasma's bars too */
+	}
+}
+
 static gboolean refuse(void)            /* GTK's inspector (Ctrl+Shift+I on a keyboard) could run things */
 {
 	return TRUE;
@@ -120,7 +154,7 @@ static gboolean closed(void)
 int main(int argc, char **argv)
 {
 	static const char *css =
-		"window { background: #101014; color: white; }"
+		"window { background: #101014; color: white; } .small { border-radius: 14px; }"
 		".who { font-size: 26pt; font-weight: 700; } .number { font-size: 14pt; opacity: .7; }"
 		"button { min-height: 60px; font-size: 14pt; font-weight: 600; border-radius: 18px; border: none; box-shadow: none;"
 		" background-image: none; color: white; }"
@@ -141,7 +175,7 @@ int main(int argc, char **argv)
 	if (!gtk_init_check())
 		return 3;
 	display = gdk_display_get_default();
-	if (!GDK_IS_WAYLAND_DISPLAY(display) || !(overlay = ask(gdk_wayland_display_get_wl_display(display))))
+	if (!GDK_IS_WAYLAND_DISPLAY(display) || !(overlay = ask(gdk_wayland_display_get_wl_display(display))) || !gtk_layer_is_supported())
 		return 3;
 
 	style = gtk_css_provider_new();
@@ -151,7 +185,7 @@ int main(int argc, char **argv)
 	window = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(window), "Call");
 	gtk_window_set_decorated(GTK_WINDOW(window), FALSE);
-	gtk_window_fullscreen(GTK_WINDOW(window));
+	place(GTK_WINDOW(window), display);
 	g_signal_connect(window, "enable-debugging", G_CALLBACK(refuse), NULL);
 	g_signal_connect(window, "close-request", G_CALLBACK(closed), NULL);
 
