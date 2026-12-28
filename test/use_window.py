@@ -50,6 +50,24 @@ def names(win):
     return rows
 
 
+def during_a_call(win, two):
+    """The caller is on top of the list, their words beside it."""
+    now = {"calls": [{"number": "+15555550177", "line": "modem", "stage": "recording", "since": time.time(), "heard": "Hello there"}]}
+    win.side.order.set_selected(0)
+    with open(window.STATUS, "w") as f:
+        json.dump(now, f)
+    wait(1.5)
+    assert win.number == "(555) 555-0177" and win.split.get_show_content(), win.number
+    if two:
+        row = win.side.talks.get_selected_row()
+        assert row.number == win.number and row.get_index() == 0, row.number
+        win.set_default_size(*window.layout.PANEL)              # made narrow by hand: the one-screen app
+        wait(1.5)
+        assert win.split.get_collapsed() and not win.side.talks.get_selected_row(), win.get_width()
+    os.remove(window.STATUS)
+    wait()
+
+
 def use(app):
     win = window.Window(app, home, conf)
     wait(.5)                                                    # made ready in the background, shown later
@@ -107,8 +125,13 @@ def use(app):
     win.maximize()                                              # and it was maximized: the next opening is the phone's size again
     win.come_up()
     wait()
-    assert tuple(win.get_default_size()) == window.SIZE, win.get_default_size()
-    assert 0 <= window.SIZE[0] - win.get_width() <= 10, win.get_width()     # without a compositor X11 draws a frame of 5
+    size = win.layout.size(window.layout.expected(win.get_display()))
+    two = size[0] >= 2 * window.layout.PANEL[0]                 # on a monitor both screens, contacts left
+    assert tuple(win.get_default_size()) == size, win.get_default_size()
+    assert 0 <= size[0] - win.get_width() <= 10, win.get_width()     # without a compositor X11 draws a frame of 5
+    assert win.split.get_collapsed() is not two, "one page at a time on a phone's screen, both on a monitor"
+    row = win.side.talks.get_selected_row()
+    assert (row and row.number) == (win.number if two else None), row
     assert win.get_visible() and at_bottom(win)
     assert not isinstance(win.get_focus(), Gtk.Editable), "no cursor in a text field: the phone's keyboard would come up"
     win.entry.grab_focus()
@@ -116,6 +139,8 @@ def use(app):
     win.come_up()                                               # a call, while the owner types
     wait()
     assert typing and win.get_focus() is typing, win.get_focus()
+
+    during_a_call(win, two)
 
     from doormanlib import visit                                # a call opens it: it leaves after the call, unless it was used
     visit.LINGER = 600

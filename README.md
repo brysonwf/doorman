@@ -27,8 +27,9 @@ ModemManager, and on a computer with a SIP line.
   another one closes it; with its window closed the icon stays. Quit ends the window and the icon, not the call screening.
 - **Messages as text:** with a speech-to-text command such as [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`transcribe`).
   Then only the text is kept, unless `keep_audio = yes`.
-- **The window** is a phone, one page at a time, with a close button on a monitor only. On a monitor it opens as big as on
-  one screen of a Surface Duo, and can be resized. Ctrl+W closes it.
+- **One screen or two.** On a phone's screen one page at a time. On a monitor the window is both screens of a Surface Duo: contacts on the
+  left, the conversation on the right, with larger text where a monitor's points are small. Made narrower it is one page again. The close
+  button is there on a monitor only; Ctrl+W closes it.
 
 With the `doorman-phone` package it takes the place of GNOME Calls and Chatty. It answers to `org.gnome.Calls` on the session bus,
 so the lock screen's call card, the keys that silence a ring and the ringtone setting keep working.

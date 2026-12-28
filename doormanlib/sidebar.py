@@ -2,7 +2,7 @@
 by itself, so contacts are only another order of the same list. The search box also takes a new number: Enter makes it a
 contact and opens its conversation, to write or to call: no keypad, no New message button."""
 import re
-from gi.repository import Adw, Gtk, Pango
+from gi.repository import Adw, GLib, Gtk, Pango
 from . import contacts, history, texts
 
 ORDERS = ("recent", "name")
@@ -24,6 +24,7 @@ class Sidebar(Gtk.Box):
         ordered(order): the owner chose this order."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.people, self.opened, self.write, self.last = people, opened, write, []
+        self.number, self.callers, self.beside = None, [], False
         self.talks = Gtk.ListBox(css_classes=["navigation-sidebar", "threads"])
         self.talks.connect("row-activated", lambda _b, row: self.choose(row))
         self.search = Gtk.SearchEntry(placeholder_text="Name or number", hexpand=True)
@@ -37,7 +38,22 @@ class Sidebar(Gtk.Box):
         top.append(self.search)
         top.append(self.order)
         self.append(top)
-        self.append(Gtk.ScrolledWindow(child=self.talks, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        self.scroll = Gtk.ScrolledWindow(child=self.talks, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.append(self.scroll)
+
+    def beside_it(self, beside):
+        """beside: the conversation stands next to the list, so the list marks whose it is."""
+        self.beside = beside
+        self.talks.set_selection_mode(Gtk.SelectionMode.SINGLE if beside else Gtk.SelectionMode.NONE)
+        self.mark()
+
+    def mark(self, into_sight=False):
+        rows = [self.talks.get_row_at_index(i) for i in range(len(list(self.talks)))]
+        row = next((r for r in rows if r.number == self.number and not r.new), None)
+        if self.beside:
+            self.talks.select_row(row)
+            if row and into_sight:                       # once it has a height
+                GLib.timeout_add(50, lambda: row.get_root() and self.scroll.get_child().scroll_to(row, None) and False)
 
     def sort(self, order):
         self.order.set_selected(ORDERS.index(order) if order in ORDERS else 0)
@@ -86,10 +102,14 @@ class Sidebar(Gtk.Box):
         rows = [*talks, *((n, []) for n in self.people.listed() if n not in having and n != self.people.me)]
         if ORDERS[self.order.get_selected()] == "name":
             rows.sort(key=lambda r: (self.people.name(r[0]) == r[0], self.people.name(r[0]).lower()))
+        else:                                            # who is calling now is the newest
+            rows.sort(key=lambda r: r[0] not in self.callers)
         return rows
 
-    def fill(self, talks):
-        self.last = talks
+    def fill(self, talks, number=None, callers=None):
+        """number: whose conversation is open. callers: on the phone now. Left out: as before."""
+        other = number and number != self.number
+        self.last, self.number, self.callers = talks, number or self.number, self.callers if callers is None else callers
         wanted = self.search.get_text().strip().lower()
         typed = typed_number(wanted)
         digits = re.sub(r"\D", "", wanted) if typed else None
@@ -107,4 +127,7 @@ class Sidebar(Gtk.Box):
                 when = entries[-1]["when"]
                 day = history.day_label(when)
                 second, side = contacts.last_line(entries[-1]), history.clock(when) if day == "Today" else day
+            if number in self.callers:
+                second, side = "Calling now", None
             self.talks.append(self._row(number, "Blocked" if self.people.blocked(number) else second, side))
+        self.mark(other)

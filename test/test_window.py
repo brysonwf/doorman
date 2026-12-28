@@ -164,6 +164,19 @@ class GtkPartsTest(unittest.TestCase):
                          ["+15555550142", "+445555550142", "127"])
 
 
+class LayoutTest(unittest.TestCase):
+    def test_which_monitor_gets_what(self):
+        from types import SimpleNamespace as Some
+        from doormanlib import layout
+
+        def monitor(name, width, height, mm):
+            return Some(get_connector=lambda: name, get_geometry=lambda: Some(width=width, height=height), get_width_mm=lambda: mm)
+        for m, wide, scale in ((monitor("DSI-1", 508, 714, 85), False, 1), (monitor("DP-1", 3840, 2160, 597), True, 1.5),     # 27 inches
+                               (monitor("DP-1", 3840, 2160, 940), True, 1), (monitor("DP-1", 1920, 1080, 530), True, 1),      # 42 and 24
+                               (monitor("DP-1", 3840, 2160, 0), True, 1), (monitor("DP-1", 800, 600, 0), False, 1)):
+            self.assertEqual((layout.wide(m), layout.text_scale(m)), (wide, scale), m.get_geometry())
+
+
 @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run, GTK 4 and libadwaita")
 class WindowTest(unittest.TestCase):
     def test_window_draws_live_and_idle(self):
@@ -176,7 +189,9 @@ class WindowTest(unittest.TestCase):
 
     def test_using_it(self):
         env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-        self.use(env, "xvfb-run", "-a", "-s", "-screen 0 1280x1024x24")
+        for screen in "1280x1024x24", "508x714x24":                   # a monitor: both pages. A phone's screen: one at a time
+            with self.subTest(screen):
+                self.use(env, "xvfb-run", "-a", "-s", f"-screen 0 {screen}")
 
     @unittest.skipUnless(os.environ.get("WAYLAND_DISPLAY"), "needs a Wayland display (WSL has one)")
     def test_using_it_without_x11(self):
