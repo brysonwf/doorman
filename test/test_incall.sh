@@ -42,7 +42,11 @@ check "a stopped greeting is silent" "$(pgrep -f 'sleep 7.31' | wc -l | tr -d ' 
 cat > "$T/bin/amixer" <<CARD
 #!/bin/sh
 q=; [ "\$1" = -q ] && { q=1; shift; }; f="$T/ctl-\$(echo "\$4" | tr ' ' _)"
-if [ "\$3" = cget ]; then echo "  : values=\$(cat "\$f" 2>/dev/null || echo off)"; exit 0; fi
+if [ "\$3" = cget ]; then
+  v=\$(cat "\$f" 2>/dev/null || echo off); echo "  ; type=INTEGER,access=rw------,values=1,min=0,max=3,step=0"
+  case "\$4" in *Record) [ "\$v" = on ] && v=1 || v=0 ;; esac      # as the Duo's card tells it
+  echo "  : values=\$v"; exit 0
+fi
 [ "\$5" = 1 ] && [ -e "$T/refuse" ] && exit 1
 case "\$4" in name=VoiceMMode*) [ "\$5" = 1 ] && [ -e "$T/strict" ] && ! grep -q RUNNING "$T/card0/pcm3p/sub0/status" && exit 1 ;; esac
 case "\$4" in name=VoiceMMode2*) [ "\$5" = 1 ] && [ -e "$T/one" ] && exit 1 ;; esac
@@ -54,6 +58,7 @@ rec() { cat "$T/ctl-name=VoiceMMode$1_Incall_Record"; }
 switch() { echo off > "$T/ctl-name=VoiceMMode1_Incall_Record"; echo off > "$T/ctl-name=VoiceMMode2_Incall_Record"; }
 sh "$here/tools/duo2-incall.sh" record "$T/b.wav" 2> "$T/said" & p=$!; sleep 1
 check "a recording is on" "$(rec 1)$(rec 2)" onon
+check "and nothing is switched while it stays on" "$(grep -c "is on again" "$T/said")" 0
 switch; sleep 1.5; check "and on again after the speaker switch" "$(rec 1)$(rec 2) $(grep -c "is on again" "$T/said")" "onon 1"
 echo closed > "$T/card0/pcm3p/sub0/status"; switch; sleep 1.5; check "not after the call" "$(rec 1)" off
 echo "state: RUNNING" > "$T/card0/pcm3p/sub0/status"; sleep 1.5; kill -INT $p 2>/dev/null; kill -TERM $p; wait $p
