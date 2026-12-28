@@ -2,7 +2,11 @@
 [doorman]
 # which phone lines Doorman answers: modem (cell calls), sip (baresip); e.g. "modem, sip"
 lines = modem
-answer_seconds = 1
+# text: Doorman picks up at once, says hello.wav, and the call becomes a text while your phone rings
+# menu: an announcement with "press 1 to ring them now", a beep, a message (wait_seconds, ring_seconds, greeting, ringing, sorry, beep)
+mode = text
+hello = ~/.local/share/doorman/hello.wav
+answer_seconds = 0
 wait_seconds = 6
 ring_seconds = 25
 max_message_seconds = 120
@@ -17,7 +21,8 @@ messages = ~/Voicemail
 # transcribe = whisper-cli -m ~/.local/share/doorman/ggml-base.en.bin -f {file} -otxt -of {base} -np
 # keep_audio = no
 # alert you, the owner / desktop notification
-ring = pw-play /usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga
+# nothing: the phone's own ringtone and its silent setting; or a command of yours (mode = menu)
+# ring = pw-play /usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga
 notify = notify-send Doorman '{text}'
 # modem line: sound to the caller / the caller's voice to a file
 play = pw-play {file}

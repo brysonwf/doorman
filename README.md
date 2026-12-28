@@ -60,7 +60,8 @@ Without packages, on postmarketOS (the answering machine only):
     apk add py3-gobject3 pipewire-tools libnotify             # and baresip for the SIP line
     sh install.sh
 
-**The spoken prompts are not included** (`hello.wav`; for `mode = menu` the others too). Make them before building, on any PC with Node and ffmpeg:
+**The hello is included**, in an open voice ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), Apache 2.0; `tools/make-hello.py`).
+**The prompts for `mode = menu` are not.** Make them before building, on any PC with Node and ffmpeg:
 `cd tools && npm install msedge-tts && node make-sounds.mjs` writes `sounds/*.wav`. Or record your own `greeting.wav`,
 `ringing.wav`, `sorry.wav` and `beep.wav` (8 kHz, mono) into `~/.local/share/doorman/`.
 

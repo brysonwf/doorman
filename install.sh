@@ -10,6 +10,7 @@ as_root ln -sf /usr/local/lib/doorman/doorman /usr/local/bin/doorman
 as_root cp "$here/tools/duo2-incall.sh" /usr/local/lib/doorman/   # Surface Duo 2 cell-call audio (docs/kernel-incall.md)
 mkdir -p ~/.config/doorman ~/.local/share/doorman ~/.config/autostart ~/Voicemail
 [ -f ~/.config/doorman/doorman.conf ] || cp "$here/doorman.conf.example" ~/.config/doorman/doorman.conf
+cp "$here/packaging/hello.wav" ~/.local/share/doorman/ 2>/dev/null || true
 [ -d "$here/sounds" ] && cp "$here"/sounds/*.wav ~/.local/share/doorman/ 2>/dev/null || true
 cat > ~/.config/autostart/doorman.desktop <<DESKTOP
 [Desktop Entry]

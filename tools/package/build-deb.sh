@@ -22,6 +22,7 @@ install -m 644 "$here/packaging/doorman-settings.desktop" "$p/usr/share/applicat
 install -D -m 644 "$here/packaging/doorman-ready.desktop" "$p/etc/xdg/autostart/doorman-ready.desktop"
 install -D -m 644 "$here/packaging/app.doorman.svg" "$p/usr/share/icons/hicolor/scalable/apps/app.doorman.svg"
 install -D -m 644 "$here/packaging/app.doorman-new.svg" "$p/usr/share/icons/hicolor/scalable/apps/app.doorman-new.svg"
+[ -f "$here/packaging/hello.wav" ] && install -m 644 "$here/packaging/hello.wav" "$p/usr/share/doorman/sounds/" || true
 [ -d "$here/sounds" ] && install -m 644 "$here"/sounds/*.wav "$p/usr/share/doorman/sounds/" || true
 cat > "$p/DEBIAN/control" <<CTL
 Package: doorman
@@ -34,8 +35,8 @@ Suggests: baresip, doorman-callcard
 Section: comm
 Priority: optional
 Description: call screener / answering machine for Linux phones
- Picks up first and plays a greeting; the caller presses 1 to ring you, or leaves
- a message. Cell calls through ModemManager, SIP calls through baresip. Turn it on
+ Picks up at once and turns the call into a text while your phone rings; take the
+ call at any point. Cell calls through ModemManager, SIP calls through baresip. Turn it on
  or off with the "Call screening" app (doorman-switch).
 CTL
 dpkg-deb --root-owner-group --build "$p" "$out/doorman_${V}_all.deb" >/dev/null
