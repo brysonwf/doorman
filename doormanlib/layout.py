@@ -44,7 +44,9 @@ class Layout:
         narrow.add_setter(split, "collapsed", True)
         window.add_breakpoint(narrow)
         split.connect("notify::collapsed", lambda *_: changed())
+        self.opening = False
         window.connect("realize", self._realized)
+        window.connect("map", self._shown)
         changed()
 
     def size(self, monitor):
@@ -59,6 +61,7 @@ class Layout:
         monitor = expected(self.window.get_display())
         self._text(monitor)
         self.window.unmaximize()
+        self.opening = True
         self.window.set_default_size(*self.size(monitor))
 
     def _text(self, monitor):
@@ -70,10 +73,30 @@ class Layout:
     def _realized(self, window):
         window.get_surface().connect("enter-monitor", lambda _s, monitor: GLib.idle_add(self._moved, monitor))
 
+    def _shown(self, window):
+        """Shown again on the monitor it was on before, X11 does not say that it entered one: so look."""
+        GLib.timeout_add(250, lambda: self._moved(window.get_mapped() and
+                                                 window.get_display().get_monitor_at_surface(window.get_surface())))
+        GLib.timeout_add(1500, self._opened)
+
+    def _opened(self):
+        self.opening = False                                  # from here on its size is the owner's
+        return False
+
+    def _again(self, size):
+        """KWin tells a new window the limits of the screen used last. Was that the phone's own, and the window then came up on the
+        monitor, it is as small as the phone. Its next opening is measured by the monitor, for that is the screen used last now."""
+        self.opening = False
+        self.window.set_visible(False)
+        self.window.set_default_size(*size)
+        self.window.present()
+
     def _moved(self, monitor):
         """It opened somewhere else than expected, or was moved: the phone's own screen has no room for two."""
-        if isinstance(monitor, Gdk.Monitor) and monitor.is_valid():
+        if isinstance(monitor, Gdk.Monitor) and monitor.is_valid() and self.window.get_mapped():        # not closed meanwhile
             self._text(monitor)
             if own_screen(monitor) and self.window.get_width() > PANEL[0]:
                 self.window.set_default_size(*PANEL)
+            elif self.opening and wide(monitor) and self.window.get_width() < self.size(monitor)[0] - 20:       # X11's frame: 10
+                self._again(self.size(monitor))
         return False

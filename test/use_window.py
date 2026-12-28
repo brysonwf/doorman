@@ -68,6 +68,23 @@ def during_a_call(win, two):
     wait()
 
 
+def squeezed(win, size):
+    """KWin limits a new window by the screen used last. That was the phone's own: it opens again as big as the monitor allows."""
+    win.close()
+    wait()
+    win.layout.as_new()
+    win.set_default_size(*window.layout.PANEL)
+    win.present()
+    wait(1.2)
+    assert win.get_visible() and 0 <= size[0] - win.get_width() <= 10, f"opened squeezed and stayed so: {win.get_width()}"
+    wait(1)
+    win.set_default_size(*window.layout.PANEL)                  # but its owner may make it narrow
+    wait()
+    assert win.get_width() <= window.layout.PANEL[0], win.get_width()
+    win.set_default_size(*size)
+    wait()
+
+
 def use(app):
     win = window.Window(app, home, conf)
     wait(.5)                                                    # made ready in the background, shown later
@@ -134,6 +151,7 @@ def use(app):
     assert (row and row.number) == (win.number if two else None), row
     assert win.get_visible() and at_bottom(win)
     assert not isinstance(win.get_focus(), Gtk.Editable), "no cursor in a text field: the phone's keyboard would come up"
+    squeezed(win, size)
     win.entry.grab_focus()
     typing = win.get_focus()
     win.come_up()                                               # a call, while the owner types
