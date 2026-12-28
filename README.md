@@ -23,6 +23,8 @@ ModemManager, and on a computer with a SIP line.
 - **Texts and picture messages:** one conversation per person, search, `sms:` links.
 - **Contacts:** whoever calls or texts is added by itself; one list, by newest or by name. Name, email, address, notes, block,
   import a `.vcf` file.
+- **In the tray**, where the desktop has one: gray, or green while there is a call or message you have not seen. A click opens Doorman;
+  with its window closed the icon stays. Quit ends the window and the icon, not the call screening.
 - **Messages as text:** with a speech-to-text command such as [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`transcribe`).
   Then only the text is kept, unless `keep_audio = yes`.
 - **The window** is a phone, one page at a time, with a close button on a monitor only. On a monitor it opens as big as on
@@ -92,6 +94,7 @@ seconds for the sound before it speaks. OpenDuo fixed this on 2026-12-24; an old
     python3 test/test_callapp.py      # ringing, the lock screen's interface, talking back, blocking
     python3 test/test_texts.py        # a call becomes a text: rings meanwhile, dismissing, taking it, the microphone
     python3 test/test_phrases.py      # the live words, phrase by phrase
+    python3 test/test_tray.py         # the tray icon, asked the way a desktop asks
     python3 test/test_card.py         # a ringing call as a notification, where the desktop has no call screen
     python3 test/test_plasma.py       # the call card over the lock of a real KWin (GitHub runs it; needs kwin-wayland, xvfb)
     python3 test/test_window.py       # history, contacts, picture messages, the window
