@@ -97,7 +97,7 @@ class Window(Composer, Adw.ApplicationWindow):
 
     def insist(self):
         """Still behind: some desktops (KWin) bring only a NEW window to the front, unless a tap asked for this one."""
-        if self.get_visible() and not self.is_active() and not self.insisted:
+        if self.get_visible() and not self.is_active() and not self.insisted and not self.layout.tries:
             self.insisted = True                      # once: the screen may be locked
             self.set_visible(False)
             self.present()
