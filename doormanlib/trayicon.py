@@ -3,7 +3,7 @@ runs hidden after the window is closed. Quit ends that one; Doorman itself goes 
 import os, subprocess
 from gi.repository import GLib
 from . import history
-from .tray import Tray
+from .tray import Front, Tray
 
 ICONS = "app.doorman-tray", "app.doorman-tray-new"
 FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -21,8 +21,10 @@ class TrayIcon:
     def __init__(self, app, window, messages, conf):
         self.app, self.window, self.messages = app, window, messages
         self.file = os.path.join(os.path.dirname(conf), "seen")          # the time of the newest one you have seen
+        self.front = Front(window)
         self.stamp, self.newest = None, ""
-        self.tray = Tray(app.get_dbus_connection(), "doorman", "Doorman", ICONS, [("Open Doorman", self.open), ("Quit", self.quit)])
+        self.tray = Tray(app.get_dbus_connection(), "doorman", "Doorman", ICONS, [("Open Doorman", self.open), ("Quit", self.quit)],
+                         click=self.click)
         self.look()
         if not os.path.exists(self.file):                                # the first time: all that is old news
             self.write()
@@ -51,6 +53,13 @@ class TrayIcon:
             new = False
         self.tray.set(new or any(c["stage"] != "ringing" for c in history.now()) and not self.window.is_active())
         return True
+
+    def click(self, token):
+        """Opens it; in front already, closes it. Behind another window it comes to the front."""
+        if self.front.now():
+            self.window.close()
+        else:
+            self.open(token)
 
     def open(self, token):
         if token:

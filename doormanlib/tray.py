@@ -1,7 +1,7 @@
 """An icon in the desktop's tray, the standard way (StatusNotifierItem, with com.canonical.dbusmenu for the right click). Doorman and
 Porchlight share this file. Debian's ready libraries for it want GTK 2 or 3, which does not go into one program with GTK 4; this needs
 only the session bus. Where nothing shows a tray (a phone's own shell) it waits quietly, and it comes back with a restarted panel."""
-import os
+import os, time
 from gi.repository import Gio, GLib
 
 WATCHER, ITEM, MENU = "org.kde.StatusNotifierWatcher", "org.kde.StatusNotifierItem", "com.canonical.dbusmenu"
@@ -30,13 +30,27 @@ XML = f"""<node><interface name="{ITEM}">
 </interface></node>"""
 
 
+class Front:
+    """Is the window in front? Also a moment after it was: some panels take the focus with the click on the icon."""
+    def __init__(self, window):
+        self.window, self.left = window, 0
+        window.connect("notify::is-active", self._change)
+
+    def _change(self, window, _what):
+        self.left = 0 if window.is_active() else time.monotonic()
+
+    def now(self):
+        return self.window.get_visible() and (self.window.is_active() or time.monotonic() - self.left < .5)
+
+
 class Tray:
-    def __init__(self, bus, name, title, icons, menu, category="Communications"):
-        """icons: (nothing new, something new); menu: [(label, function)], and a click on the icon does the first one.
+    def __init__(self, bus, name, title, icons, menu, category="Communications", click=None):
+        """icons: (nothing new, something new); menu: [(label, function)], and a click on the icon does click, or else the first one.
         Each function gets the desktop's activation token, or None: with it a window may come to the front."""
         self.bus, self.name, self.title, self.icons, self.category = bus, name, title, icons, category
         self.menu, self.new, self.token, self.objects, self.own, self.watch = menu, False, None, [], 0, 0
         self.service = f"{ITEM}-{os.getpid()}-1"
+        self.click = click or menu[0][1]
         self.nodes = Gio.DBusNodeInfo.new_for_xml(XML)
 
     def show(self):
@@ -86,7 +100,7 @@ class Tray:
         if name == "ProvideXdgActivationToken":
             self.token = a[0]
         elif name in ("Activate", "SecondaryActivate"):
-            self._do(1)
+            self._do(self.click)
         elif name == "GetLayout":
             rows = [] if a[0] or a[1] == 0 else [GLib.Variant("(ia{sv}av)", (i + 1, self._item(i + 1), [])) for i in range(len(self.menu))]
             out = GLib.Variant("(u(ia{sv}av))", (1, (a[0], self._item(a[0], a[2]), rows)))
@@ -96,8 +110,8 @@ class Tray:
             out = GLib.Variant("(v)", (self._item(a[0]).get(a[1], GLib.Variant("s", "")),))
         elif name in ("Event", "EventGroup"):
             for number, kind, *_more in [a] if name == "Event" else a[0]:
-                if kind == "clicked":
-                    self._do(number)
+                if kind == "clicked" and 0 < number <= len(self.menu):
+                    self._do(self.menu[number - 1][1])
             out = GLib.Variant("(ai)", ([],)) if name == "EventGroup" else None
         elif name == "AboutToShow":
             out = GLib.Variant("(b)", (False,))
@@ -105,7 +119,6 @@ class Tray:
             out = GLib.Variant("(aiai)", ([], []))
         call.return_value(out)
 
-    def _do(self, number):
+    def _do(self, function):
         token, self.token = self.token, None
-        if 0 < number <= len(self.menu):
-            GLib.idle_add(lambda: self.menu[number - 1][1](token) and False)
+        GLib.idle_add(lambda: function(token) and False)
