@@ -1,13 +1,12 @@
 # Doorman
 
-The calls and texts app for a Linux phone, with an answering machine built in. Doorman can pick up first:
+The calls and texts app for a Linux phone that turns a call into a text. Doorman picks up at once and says a short hello; the caller
+talks, and their words appear on your phone while they speak. Meanwhile it rings, vibrates or stays silent, as you set it.
 
-> "Hi, you've reached an automated voicemail. Please leave your message after the tone. The person you're calling can pick up
-> at any time while you're talking, or press 1 to ring them now."
-
-- **The caller leaves a message:** up to 2 minutes. Their words appear live in the conversation, and you can pick up at any point.
-- **The caller presses 1:** they hear "Ringing them now", and your phone rings. If you don't take it: "Sorry, they can't come to
-  the phone", a beep, and a message.
+- **You take the call** at any point, and talk as usual.
+- **You dismiss it:** the ringing stops, Doorman goes on listening.
+- **They hang up:** the ringing stops, their words stay in the conversation, and you can text or call back. Up to 2 minutes.
+- No keys to press and no beep. While Doorman has the caller, your microphone is off.
 - **You type while Doorman has the caller:** Doorman says it to them.
 - **You answer first, or screening is off:** the phone rings like any phone, and Doorman only writes the call down.
 
@@ -30,6 +29,12 @@ ModemManager, and on a computer with a SIP line.
 
 With the `doorman-phone` package it takes the place of GNOME Calls and Chatty. It answers to `org.gnome.Calls` on the session bus,
 so the lock screen's call card, the keys that silence a ring and the ringtone setting keep working.
+
+**Recording calls:** Doorman records the caller to turn their words into text, and deletes the sound once it has the text. In some
+countries and US states the caller has to know that they are recorded. Say so in your hello (`hello.wav`) where that is the law; this is
+not legal advice.
+
+**The older way** is still there: `mode = menu` answers with an announcement ("press 1 to ring them now"), waits, and records after a beep.
 
 ## Lines it answers
 
@@ -55,7 +60,8 @@ Without packages, on postmarketOS (the answering machine only):
     apk add py3-gobject3 pipewire-tools libnotify             # and baresip for the SIP line
     sh install.sh
 
-**The spoken prompts are not included.** Make them before building, on any PC with Node and ffmpeg:
+**The hello is included**, in an open voice ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), Apache 2.0; `tools/make-hello.py`).
+**The prompts for `mode = menu` are not.** Make them before building, on any PC with Node and ffmpeg:
 `cd tools && npm install msedge-tts && node make-sounds.mjs` writes `sounds/*.wav`. Or record your own `greeting.wav`,
 `ringing.wav`, `sorry.wav` and `beep.wav` (8 kHz, mono) into `~/.local/share/doorman/`.
 
@@ -83,6 +89,7 @@ seconds for the sound before it speaks. OpenDuo fixed this on 2026-12-24; an old
 
     python3 test/test_doorman.py      # the answering machine, against a fake ModemManager (python-dbusmock)
     python3 test/test_callapp.py      # ringing, the lock screen's interface, talking back, blocking
+    python3 test/test_texts.py        # a call becomes a text: rings meanwhile, dismissing, taking it, the microphone
     python3 test/test_card.py         # a ringing call as a notification, where the desktop has no call screen
     python3 test/test_plasma.py       # the call card over the lock of a real KWin (GitHub runs it; needs kwin-wayland, xvfb)
     python3 test/test_window.py       # history, contacts, picture messages, the window

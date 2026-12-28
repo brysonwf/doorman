@@ -1,6 +1,8 @@
 r"""The call flow, the same for every kind of line.
 ringing -> pick up -> greeting -> caller presses 1 -> ring the owner -> taken (line.take) or sorry -> message
                                  \-> no key for wait_seconds -> beep -> record a message -> hang up
+mode = text, a call becomes a text: picked up at once -> hello, recorded and written along from the first moment, while the phone
+rings as it is set, until you take the call, dismiss it (the alert stops, the message goes on) or the caller hangs up.
 The caller hanging up ends it at any point; only recorded messages are saved."""
 import json, os, re, subprocess, time
 from datetime import datetime
@@ -25,6 +27,7 @@ class Screener:
         self.rung, self.conf = {}, conf                            # calls that just ring
         self.name, self.blocked = lambda number: number, lambda number: False      # the contacts, once there are any
         self.notices = notice.Notices(cfg, self.show)
+        self.hush = lambda on: None                                # callapp's phone: the microphone off while Doorman has the caller
         self.carded = lambda: False                                # callapp: it shows a ringing call as a notification
         status.watch(self.calls)
 
@@ -81,6 +84,19 @@ class Screener:
     def take():
         open(TAKE, "w").close()
 
+    @staticmethod
+    def untake():
+        """An old tap on Pick up is not for this call."""
+        try:
+            os.remove(TAKE)
+        except FileNotFoundError:
+            pass
+
+    def dismiss(self, cid):
+        """No more ringing for this call; Doorman goes on taking the message."""
+        log(f"{self.calls[cid]['number']}: dismissed, Doorman goes on")
+        self.calls[cid]["alerts"] = False
+
     # ---- events from the lines ----
     def incoming(self, line, cid, number):
         if cid in self.calls or cid in self.rung:
@@ -93,7 +109,12 @@ class Screener:
             log(f"{line.name}: call from {number or 'unknown'}; screening is off, it rings")
             self.rung[cid] = {"line": line, "number": number or "unknown"}
             return self.show()
-        self.calls[cid] = {"line": line, "number": number or "unknown", "stage": "ringing", "procs": []}
+        texting = self.cfg["mode"].strip() == "text"
+        self.calls[cid] = {"line": line, "number": number or "unknown", "stage": "ringing", "procs": [], "texting": texting,
+                           "alerts": texting}
+        if texting:
+            self.untake()
+            self.show()
         log(f"{line.name}: call from {number or 'unknown'}; picking up in {self.cfg['answer_seconds']}s")
         self.later(cid, self.cfg.getfloat("answer_seconds"), self.pick_up)
 
@@ -105,10 +126,7 @@ class Screener:
         c["pressed"] = True
         c["line"].stop(cid)
         c["stage"] = "ringing-owner"
-        try:
-            os.remove(TAKE)
-        except FileNotFoundError:
-            pass
+        self.untake()
         if not self.carded():                                      # else the call itself is shown, with its buttons
             self.notify(f"{self.who(c['number'])} pressed 1: tap to pick up", c["number"])
         self.show()
@@ -156,9 +174,16 @@ class Screener:
             calllog.write(self.messages, c, "not answered (picked up on the phone, or the caller was gone)")
             self.calls.pop(cid, None)
             return
+        self.hush(True)
+        self.later_watch(cid)
+        if c["texting"]:
+            c["answered"] = time.time()
+            log(f"picked up {c['number']}; hello")
+            self.start_recording(cid)
+            getattr(c["line"], "say", c["line"].play)(cid, self.sound("hello"), lambda: None)
+            return
         c.update(stage="greeting", answered=time.time())
         log(f"picked up {c['number']}; greeting")
-        self.later_watch(cid)
         self.play(cid, "greeting", lambda i: self.later(i, self.cfg.getfloat("wait_seconds"), self.leave_message))
 
     def later_watch(self, cid):
@@ -178,7 +203,8 @@ class Screener:
 
     def picked_up(self, cid):
         c = self.calls.pop(cid)
-        os.remove(TAKE)
+        self.untake()
+        self.hush(False)
         when = {"recording": "during the message"}.get(c["stage"], "before the message")
         log(f"you picked up {c['number']} {when}; stepping aside")
         if c.get("timer"):
@@ -194,7 +220,8 @@ class Screener:
     def check_taken(self, cid):
         c = self.calls[cid]
         if os.path.exists(TAKE):
-            os.remove(TAKE)
+            self.untake()
+            self.hush(False)
             log(f"you took the call from {c['number']}; stepping aside")
             calllog.write(self.messages, c, "you took the call")
             stop_procs(c["procs"])
@@ -237,6 +264,7 @@ class Screener:
         Live.stop(c)
         stop_procs(c["procs"])
         c["line"].stop(cid)
+        self.hush(False)
         if hang_up:
             c["line"].hangup(cid)
         f = c.get("file")

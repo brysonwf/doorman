@@ -1,5 +1,5 @@
 [Unit]
-Description=Doorman call screener (picks up, press 1 rings the phone, else voicemail)
+Description=Doorman call screener (picks up, turns the call into a text, rings the phone meanwhile)
 After=pipewire.service
 # It is the phone: however often it was started, systemd must never give up on it.
 StartLimitIntervalSec=0
