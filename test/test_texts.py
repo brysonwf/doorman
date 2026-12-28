@@ -42,6 +42,24 @@ class TextTest(CallAppTest):
         self.assertEqual(len(self.messages()), 1)
         self.assertIn("left a message", self.call_log()[-1][3])
 
+    def speaker(self):
+        return [bool(c[2][0]) for c in self.mic.GetCalls() if c[1] == "EnableSpeaker"]
+
+    def test_the_ring_is_on_the_speakers_and_the_call_you_answer_at_the_ear(self):
+        self.ring(4)
+        time.sleep(1.6)
+        self.assertEqual(self.speaker(), [True])
+        self.on(self.shown()[0][0]).Accept()
+        time.sleep(1.2)
+        self.assertEqual((self.speaker(), self.muted()), ([True, False], [True, False]))
+
+    def test_silenced_the_caller_is_not_on_the_speakers(self):
+        self.ring(5)
+        time.sleep(1.2)
+        self.on(self.shown()[0][0]).Silence()
+        time.sleep(.6)
+        self.assertEqual((self.speaker(), self.rang()), ([True, False], ["TriggerFeedback", "EndFeedback"]))
+
     def test_a_key_changes_nothing(self):
         self.ring(2)
         time.sleep(1.2)

@@ -44,8 +44,9 @@ start() { wait_path; "$1" 1 2>/dev/null || { sleep 0.5; wait_path; "$1" 1; }; }
 # a switch reads "on", "Incall Record" is a number (1: the caller); the line before it says "values=1" too, for how many there are
 is_on() { amixer -c "$CARD" cget "name=$1" 2>/dev/null | grep -qE "^ *: values=(on|[1-9])"; }
 # One front end is one stream in the DSP: opened for playing AND recording, both fail (2026-12-22, a typed reply while the
-# caller was recorded). So a reply takes the monitor's front end, or the speakers', whichever is quiet.
-pick_quiet() {
+# caller was recorded). So a reply takes the monitor's front end, or the speakers', whichever is quiet. Right at a pick-up
+# both can be taken, while the phone changes its sound to the call (2026-12-27, the hello was lost): 5 s to become quiet.
+quiet_one() {
   for try in "MultiMedia4 5 DISPLAY_PORT_RX" "MultiMedia1 0 WSA_CODEC_DMA_RX_0"; do
     set -- $try
     [ "$(cat "$ASOUND/card$CARD/pcm$2p/sub0/status" 2>/dev/null)" = closed ] || continue
@@ -53,7 +54,15 @@ pick_quiet() {
     if is_on "$3 Audio Mixer $1"; then OUT="$3 Audio Mixer $1"; set_ctl "$OUT" 0; fi
     return 0
   done
-  echo "$0: no quiet front end, the reply is not said" >&2; return 1
+  return 1
+}
+pick_quiet() {
+  n=0
+  until quiet_one; do
+    [ $n -lt "${DUO2_QUIET_TENTHS:-50}" ] || { echo "$0: no quiet front end, the reply is not said" >&2; return 1; }
+    sleep 0.1; n=$((n + 1))
+  done
+  [ $n = 0 ] || echo "$0: a front end was quiet after $n tenths of a second" >&2
 }
 # Those kernels also switch it off when the voice path closes, and changing to the speaker or back closes it for a moment.
 # Runs beside the sound: keep music "Incall Music Switch" | keep record_on "Incall Record"

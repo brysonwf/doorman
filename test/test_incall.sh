@@ -33,6 +33,13 @@ check "a reply has a front end of its own" "$(cut -d' ' -f3 "$T/device")" plughw
 check "the monitor's sound is back after it" "$(tail -1 "$T/mixer")" "-q -c 0 cset name=DISPLAY_PORT_RX Audio Mixer MultiMedia4 1"
 echo "state: RUNNING" > "$T/card0/pcm5p/sub0/status"; sh "$here/tools/duo2-incall.sh" say "$T/a.wav"
 check "or the speakers' when the monitor plays" "$(cut -d' ' -f3 "$T/device")" plughw:0,0
+# both taken at a pick-up: it waits for one, and gives up in the end
+echo "state: RUNNING" > "$T/card0/pcm0p/sub0/status"; (sleep 1; echo closed > "$T/card0/pcm5p/sub0/status") & rm "$T/device"
+sh "$here/tools/duo2-incall.sh" say "$T/a.wav" 2>/dev/null; wait
+check "waits for a front end to be quiet" "$(cut -d' ' -f3 "$T/device")" plughw:0,5
+echo "state: RUNNING" > "$T/card0/pcm5p/sub0/status"; rm "$T/device"
+DUO2_QUIET_TENTHS=3 sh "$here/tools/duo2-incall.sh" say "$T/a.wav" 2>/dev/null
+check "says nothing when none is" "$([ -e "$T/device" ] || echo none)" none; echo closed > "$T/card0/pcm0p/sub0/status"
 # stopping a sound stops it: nothing plays on
 printf '#!/bin/sh\nexec sleep 7.31\n' > "$T/bin/aplay"
 sh "$here/tools/duo2-incall.sh" play "$T/a.wav" & p=$!; sleep 1; kill -TERM $p; wait $p
