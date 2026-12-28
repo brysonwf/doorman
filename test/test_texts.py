@@ -11,6 +11,7 @@ AUDIO = "org.mobian_project.CallAudio"
 
 class TextTest(CallAppTest):
     MODE = "text"
+    RECORD = f"{sys.executable} {os.path.join(os.path.dirname(os.path.abspath(__file__)), 'test_phrases.py')} speech"
 
     def setUp(self):
         self.audio = self.spawn_server(AUDIO, "/org/mobian_project/CallAudio", AUDIO, system_bus=False, stdout=subprocess.DEVNULL)
@@ -52,6 +53,13 @@ class TextTest(CallAppTest):
         self.on(self.shown()[0][0]).Accept()
         time.sleep(1.2)
         self.assertEqual((self.speaker(), self.muted()), ([True, False], [True, False]))
+
+    def test_the_ring_stops_when_the_caller_talks_and_you_hear_them(self):
+        self.ring(6)
+        time.sleep(4)
+        self.assertEqual(self.rang(), ["TriggerFeedback"], "not through the hello")
+        time.sleep(4)
+        self.assertEqual((self.rang(), self.speaker(), len(self.shown())), (["TriggerFeedback", "EndFeedback"], [True], 1))
 
     def test_silenced_the_caller_is_not_on_the_speakers(self):
         self.ring(5)
