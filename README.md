@@ -23,8 +23,8 @@ ModemManager, and on a computer with a SIP line.
 - **Texts and picture messages:** one conversation per person, search, `sms:` links.
 - **Contacts:** whoever calls or texts is added by itself; one list, by newest or by name. Name, email, address, notes, block,
   import a `.vcf` file.
-- **In the tray**, where the desktop has one: gray, or green while there is a call or message you have not seen. A click opens Doorman;
-  with its window closed the icon stays. Quit ends the window and the icon, not the call screening.
+- **In the tray**, where the desktop has one: gray, or green while there is a call or message you have not seen. A click opens Doorman,
+  another one closes it; with its window closed the icon stays. Quit ends the window and the icon, not the call screening.
 - **Messages as text:** with a speech-to-text command such as [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`transcribe`).
   Then only the text is kept, unless `keep_audio = yes`.
 - **The window** is a phone, one page at a time, with a close button on a monitor only. On a monitor it opens as big as on

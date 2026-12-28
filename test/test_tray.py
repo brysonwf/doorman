@@ -55,7 +55,9 @@ def desk(folder):
     for seconds, step in ((2, lambda: note("hidden, nothing new")), (3, message), (5.5, lambda: note("a message")),
                           (6, lambda: ask("/StatusNotifierItem", ITEM, "Activate", click[0])), (9, lambda: note("clicked")),
                           (10, lambda: [w.close() for w in Gtk.Window.list_toplevels()]), (11, lambda: note("closed")),
-                          (12, lambda: ask("/MenuBar", MENU, "Event", click[1]))):
+                          (11.5, lambda: ask("/StatusNotifierItem", ITEM, "Activate", click[0])), (13, lambda: note("clicked")),
+                          (13.5, lambda: ask("/StatusNotifierItem", ITEM, "Activate", click[0])), (14.5, lambda: note("clicked again")),
+                          (15, lambda: ask("/MenuBar", MENU, "Event", click[1]))):
         GLib.timeout_add(int(seconds * 1000), lambda step=step: step() and False)
     GLib.timeout_add(20000, os._exit, 1)
     sys.argv = ["doorman-window", "--config", f"{folder}/doorman.conf", "--background"]
@@ -78,6 +80,7 @@ class IconTest(unittest.TestCase):
                               env=env, capture_output=True, text=True, timeout=60)
         gray, green = trayicon.ICONS
         want = [("hidden, nothing new", 1, gray, False), ("a message", 1, green, False), ("clicked", 1, gray, True), ("closed", 1, gray, False),
+                ("clicked", 1, gray, True), ("clicked again", 1, gray, False),
                 "quit"]
         self.assertIn(str(want), done.stdout, done.stdout + done.stderr)
 
