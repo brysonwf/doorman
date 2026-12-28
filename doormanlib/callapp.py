@@ -3,7 +3,7 @@ call with State, Accept, Hangup, Silence), so a phone shell's lock screen card, 
 do-not-disturb work with Doorman. Where no shell asks for that, standin.py does it.
 It also rings, with feedbackd's ringtone and vibration.
 A call Doorman is screening is not shown there until the caller pressed 1."""
-import subprocess
+import subprocess, time
 from gi.repository import Gio, GLib
 from . import history, standin
 from .util import log, command
@@ -11,6 +11,7 @@ from .util import log, command
 NAME, PATH, CALL = "org.gnome.Calls", "/org/gnome/Calls", "org.gnome.Calls.Call"
 OM, PROPS = "org.freedesktop.DBus.ObjectManager", "org.freedesktop.DBus.Properties"
 ACTIVE, INCOMING = 1, 5
+HELLO = 6                                                    # seconds
 STATES = {0: 0, 1: 3, 2: 4, 3: INCOMING, 4: ACTIVE, 5: 2, 6: 6, 7: 7}          # ModemManager's call state -> Calls'
 TYPES = {"Inbound": "b", "State": "u", "Id": "s", "DisplayName": "s", "ImagePath": "s", "Protocol": "s", "CanDtmf": "b",
          "Encrypted": "b", "Hints": "a{sv}"}
@@ -120,11 +121,17 @@ class CallApp:
                                         if x[0]["State"] == state), None) for state in (INCOMING, ACTIVE)))
         if self.ringer:
             ringing = [] if ACTIVE in states.values() else [p for p, s in states.items() if s == INCOMING and p not in self.silent]
-            self.ringer.ring(bool(ringing))
             self.speakers(any(p in self.s.calls for p in ringing))
+            self.ringer.ring(any(not (self.aloud and self.talks(p)) for p in ringing))
         if self.phone.calls and not self.ticking:             # the screening moves on without the modem saying so
             self.ticking = True
             GLib.timeout_add(300, self._tick)
+
+    def talks(self, path):
+        """Like the old answering machine: it rings, the caller hears the hello, and then you hear them talk in the room and can
+        pick up (2026-12-27). So no ringing over their words; it rings through the hello at least."""
+        c = self.s.calls.get(path)
+        return bool(c and c.get("talks") and time.time() - c.get("answered", 0) >= HELLO)
 
     def speakers(self, on):
         """Doorman has picked up already, so the phone's sound goes to the call, at the ear: nobody would hear the ring there

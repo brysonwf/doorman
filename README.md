@@ -2,6 +2,7 @@
 
 The calls and texts app for a Linux phone that turns a call into a text. Doorman picks up at once and says a short hello; the caller
 talks, and their words appear on your phone while they speak. Meanwhile it rings, vibrates or stays silent, as you set it.
+If it rings, it works like an old answering machine: once the caller talks, the ringing stops and you hear them out loud.
 
 - **You take the call** at any point, and talk as usual.
 - **You dismiss it:** the ringing stops, Doorman goes on listening.
@@ -90,6 +91,7 @@ seconds for the sound before it speaks. OpenDuo fixed this on 2026-12-24; an old
     python3 test/test_doorman.py      # the answering machine, against a fake ModemManager (python-dbusmock)
     python3 test/test_callapp.py      # ringing, the lock screen's interface, talking back, blocking
     python3 test/test_texts.py        # a call becomes a text: rings meanwhile, dismissing, taking it, the microphone
+    python3 test/test_phrases.py      # the live words, phrase by phrase
     python3 test/test_card.py         # a ringing call as a notification, where the desktop has no call screen
     python3 test/test_plasma.py       # the call card over the lock of a real KWin (GitHub runs it; needs kwin-wayland, xvfb)
     python3 test/test_window.py       # history, contacts, picture messages, the window
