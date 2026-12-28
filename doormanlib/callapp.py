@@ -50,6 +50,15 @@ class Ringer:
         if not self.wanted:                                   # it stopped meanwhile
             self.ring(False)
 
+    def heard(self):
+        """Not when the phone is set to silent, or to vibrate only."""
+        dest, path, name = self.ARGS
+        try:
+            return self.bus.call_sync(dest, path, PROPS, "Get", GLib.Variant("(ss)", (name, "Profile")), GLib.VariantType("(v)"),
+                                      Gio.DBusCallFlags.NONE, 500, None).unpack()[0] == "full"
+        except GLib.Error:
+            return True
+
 
 class CallApp:
     def __init__(self, phone, screener, name, bus, rings=True, wake="", system=None):
@@ -59,6 +68,7 @@ class CallApp:
         self.standin = standin.StandIn(bus, screener.notices, self._do, screener.show, system)
         screener.carded = lambda: not self.readers and screener.cfg["notify"].strip() == "yes"
         self.shown, self.silent, self.count, self.ticking = {}, set(), 0, False
+        self.aloud = False
         self.ringer = Ringer(bus) if rings else None
         self.node = Gio.DBusNodeInfo.new_for_xml(XML)
         bus.register_object(PATH, self.node.lookup_interface(OM), self._objects, None, None)
@@ -109,11 +119,20 @@ class CallApp:
             self.standin.update(*(next(((p, x[0]["DisplayName"], history.pretty(x[0]["Id"])) for p, x in self.shown.items()
                                         if x[0]["State"] == state), None) for state in (INCOMING, ACTIVE)))
         if self.ringer:
-            self.ringer.ring(ACTIVE not in states.values() and
-                             any(s == INCOMING and path not in self.silent for path, s in states.items()))
+            ringing = [] if ACTIVE in states.values() else [p for p, s in states.items() if s == INCOMING and p not in self.silent]
+            self.ringer.ring(bool(ringing))
+            self.speakers(any(p in self.s.calls for p in ringing))
         if self.phone.calls and not self.ticking:             # the screening moves on without the modem saying so
             self.ticking = True
             GLib.timeout_add(300, self._tick)
+
+    def speakers(self, on):
+        """Doorman has picked up already, so the phone's sound goes to the call, at the ear: nobody would hear the ring there
+        (2026-12-27). On the speakers while it rings, back to the ear when you answer, dismiss or silence it."""
+        on = on and (self.aloud or self.ringer.heard())
+        if on != self.aloud:
+            self.aloud = on
+            self.phone.speaker(on)
 
     def show_screen(self):
         """A call must be seen: the screensaver ends, a dark screen lights. What a desktop does not know it ignores.
