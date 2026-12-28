@@ -41,7 +41,8 @@ wait_path() {
 }
 # on: once the path is open (newer kernels refuse before that), and once more if it was just being changed
 start() { wait_path; "$1" 1 2>/dev/null || { sleep 0.5; wait_path; "$1" 1; }; }
-is_on() { amixer -c "$CARD" cget "name=$1" 2>/dev/null | grep -q "values=on"; }
+# a switch reads "on", "Incall Record" is a number (1: the caller); the line before it says "values=1" too, for how many there are
+is_on() { amixer -c "$CARD" cget "name=$1" 2>/dev/null | grep -qE "^ *: values=(on|[1-9])"; }
 # One front end is one stream in the DSP: opened for playing AND recording, both fail (2026-12-22, a typed reply while the
 # caller was recorded). So a reply takes the monitor's front end, or the speakers', whichever is quiet.
 pick_quiet() {
