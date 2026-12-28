@@ -4,7 +4,7 @@ calls.log (in the messages folder): one tab-separated line per call: time, line,
 transcribe: a local speech-to-text command (e.g. whisper.cpp), run after the call; with keep_audio = no the
 recording is deleted once its text is saved ("can it convert to text? Locally"). If there is no text, the
 audio is always kept, so a message is never lost."""
-import os, subprocess
+import os, re, subprocess
 from datetime import datetime
 from gi.repository import GLib
 from .util import log, command
@@ -17,6 +17,11 @@ def write(messages, c, outcome, detail=""):
     fields = [when, c["line"].name, c["number"], outcome, " ".join(str(detail).split())]
     with open(os.path.join(messages, "calls.log"), "a") as f:
         f.write("\t".join(fields).rstrip("\t") + "\n")
+
+
+def words(text):
+    """What was said. whisper.cpp writes [BLANK_AUDIO], (silence) and the like where nobody speaks."""
+    return " ".join(re.sub(r"\[[^\]]*\]|\([^)\d]*\)", " ", text).split())
 
 
 def transcribe(cfg, wav, done):
@@ -37,7 +42,7 @@ def transcribe(cfg, wav, done):
         p.returncode = _status            # reaped by GLib; keep Popen from waiting again
         try:
             with open(base + ".txt") as f:
-                text = " ".join(f.read().split())
+                text = words(f.read())
         except OSError:
             text = ""
         if not text:

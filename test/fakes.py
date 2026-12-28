@@ -15,7 +15,7 @@ CALL_METHODS = [
 
 
 class Fake(dbusmock.DBusTestCase):
-    RING, NOTIFY, OPEN = "sleep 30", "true", "touch {tmp}/opened"
+    RING, NOTIFY, OPEN, MODE = "sleep 30", "true", "touch {tmp}/opened", "menu"
 
     @classmethod
     def setUpClass(cls):
@@ -30,7 +30,7 @@ class Fake(dbusmock.DBusTestCase):
         conf = os.path.join(self.tmp, "doorman.conf")
         with open(conf, "w") as f:
             mms = 5 if "live" in self._testMethodName else 2      # live test: a longer message
-            f.write(f"[doorman]\nanswer_seconds = 0.5\nwait_seconds = 1\nring_seconds = 2\nmax_message_seconds = {mms}\n"
+            f.write(f"[doorman]\nmode = {self.MODE}\nanswer_seconds = 0.5\nwait_seconds = 1\nring_seconds = 2\nmax_message_seconds = {mms}\n"
                     f"lines = modem\nmessages = {self.tmp}/msgs\nplay = sleep 1\nring = {self.RING}\n"
                     f"notify = {self.NOTIFY}\nopen = {self.OPEN.format(tmp=self.tmp)}\n"
                     f"speak = sh -c 'echo \"$0\" >> {self.tmp}/spoken; echo wav > \"$1\"' {{text}} {{file}}\n"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Doorman: a call screener and answering machine for a Linux phone. It picks up first:
-"Press 1 to ring the phone, or stay on the line to leave a message." Lines: cell (ModemManager) and SIP (baresip);
+the caller talks, their words appear as a text, and your phone rings meanwhile. Lines: cell (ModemManager) and SIP (baresip);
 Google Voice and others come in by forwarding to one of them. See README.md.
 
 Usage: doorman [--config FILE] [--session-bus]      run (--session-bus: tests with a fake ModemManager)
@@ -25,6 +25,7 @@ def be_the_phone(cfg, screener, bus, people):
     talkback.TalkBack(screener, session)
     mms.Watcher(session, screener.messages, screener.text, lambda: screener.notify("A picture you sent did not go out. Send it again."))
     calls = phone.Phone(lambda: app.update(), bus, session)
+    screener.hush = calls.mute
     app = callapp.CallApp(calls, screener, people.fresh, session, rings=not cfg["ring"].strip(), wake=cfg["wake"], system=bus)
 
 

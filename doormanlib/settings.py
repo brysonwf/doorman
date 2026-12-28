@@ -33,12 +33,11 @@ def page(path):
 
     calls = Adw.PreferencesGroup(title="Call screening")
     screen = Adw.SwitchRow(title="Screen calls",
-                           subtitle="Doorman answers first; the caller presses 1 to ring you. Off: calls just ring")
+                           subtitle="Doorman answers at once and turns the call into a text, while your phone rings. Off: calls just ring")
     screen.set_active(switch("status") == "on")
     screen.connect("notify::active", lambda r, _p: switch("on" if r.get_active() else "off"))
     calls.add(screen)
     for key, title, low, high in (("answer_seconds", "Answer after (seconds)", 0, 30),
-                                  ("ring_seconds", "Ring you for (seconds)", 5, 60),
                                   ("max_message_seconds", "Longest message (seconds)", 15, 600)):
         row = Adw.SpinRow.new_with_range(low, high, 5 if high > 60 else 1)
         row.set_title(title)
@@ -48,7 +47,7 @@ def page(path):
     out.add(calls)
 
     notes = Adw.PreferencesGroup(title="Notifications")
-    row = Adw.SwitchRow(title="Show notifications", subtitle="Someone pressed 1, a new message, its words as they come")
+    row = Adw.SwitchRow(title="Show notifications", subtitle="A call, a new message, its words as they come")
     row.set_active(bool(cfg["notify"].strip()))
 
     def notify(r, _p):

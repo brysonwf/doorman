@@ -70,7 +70,7 @@ class CallApp:
         """The properties of one call, or None: it is Doorman's for now."""
         path, c = call
         held = self.s.calls.get(path)
-        if "state" not in c or held and held["stage"] != "ringing-owner":
+        if "state" not in c or held and held["stage"] != "ringing-owner" and not held["alerts"]:
             return None
         number = history.pretty(c["number"])
         name = self.name(number)
@@ -155,6 +155,9 @@ class CallApp:
             self.s.take()
         elif method == "Accept":
             self.phone.answer(path)
+        elif method == "Hangup" and self.s.calls.get(path, {}).get("alerts"):
+            self.s.dismiss(path)
+            self.update()
         elif method == "Hangup":
             self.phone.hang_up(path)
         elif method == "SendDtmf":

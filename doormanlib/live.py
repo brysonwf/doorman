@@ -4,6 +4,7 @@ the end) and run through the same local transcribe command; the text goes to $XD
 (for any screen to show) and to one notification that keeps updating (live_notify)."""
 import os, shutil, struct, subprocess, time
 from gi.repository import GLib
+from .calllog import words
 from .util import log, command, wav_seconds
 
 RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
@@ -62,7 +63,7 @@ class Live:
         c["live_busy"] = False
         try:
             with open(snap[:-4] + ".txt") as f:
-                text = " ".join(f.read().split())
+                text = words(f.read())
         except OSError:
             text = ""
         for leftover in (snap, snap[:-4] + ".txt"):
