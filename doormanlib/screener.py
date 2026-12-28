@@ -69,13 +69,13 @@ class Screener:
 
     def show(self, number=None, token=None):
         """Your turn: the window with the call's buttons, or this number's conversation. token: from the tap that asked for it,
-        without which some desktops keep a window behind the others."""
+        without which some desktops keep a window behind the others. No tap: it leaves again after the call (visit.py)."""
         if self.cfg["open"].strip():
             try:
                 words = command(self.cfg["open"])
                 if token:                                          # systemd-run hands on only what it is told to
                     words[1:1] = [f"--setenv=XDG_ACTIVATION_TOKEN={token}"] if words[0] == "systemd-run" else []
-                subprocess.Popen(words + ([f"sms:{number}"] if number else []), stdin=subprocess.DEVNULL,
+                subprocess.Popen(words + ([f"sms:{number}"] if number else [] if token else ["call:now"]), stdin=subprocess.DEVNULL,
                                  env=os.environ | ({"XDG_ACTIVATION_TOKEN": token} if token else {}))
             except OSError as e:
                 log(f"could not open the window: {e}")

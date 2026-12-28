@@ -48,7 +48,7 @@ class TrayIcon:
         if stamp != self.stamp:
             self.stamp, self.newest = stamp, newest(self.messages)
         new = self.newest > self.seen()
-        if new and self.window.get_visible() and self.window.is_active():
+        if new and self.window.get_visible() and self.window.is_active() and not self.window.visit.on:    # a call's own window: seen by nobody
             self.write()
             new = False
         self.tray.set(new or any(c["stage"] != "ringing" for c in history.now()) and not self.window.is_active())

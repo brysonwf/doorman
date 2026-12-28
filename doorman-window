@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
-from doormanlib import callbar, chatview, closebutton, config, contacts, history, onescreen, person, phone, settings, sidebar, splash, texts, trayicon
+from doormanlib import callbar, chatview, closebutton, config, contacts, history, onescreen, person, phone, settings, sidebar, splash, texts, trayicon, visit
 from doormanlib.compose import Composer
 from doormanlib.status import STATUS
 
@@ -72,11 +72,13 @@ class Window(Composer, Adw.ApplicationWindow):
         self.refresh()
         GLib.timeout_add(500, self.tick)
         self.connect("close-request", self.away)
+        self.visit = visit.Visit(self)
 
     def away(self, *_a):
         """Closing only hides it: the program stays, so the next opening is there at once (it took 0.9 s to start, and
         the splash another 1.5). `leave` (onescreen) and Quit still end it."""
         self.home()
+        self.visit.stay()
         self.set_visible(False)
         return True
 
@@ -161,6 +163,8 @@ class Window(Composer, Adw.ApplicationWindow):
                 self.split.set_show_content(True)
             elif self.number is None and self.talks:
                 self.number = self.talks[0][0]
+            if self.calling and not callers:
+                self.visit.over()
             self.calling = bool(callers)
             self.draw(current)
         taken = os.path.exists(TAKE)
@@ -263,7 +267,12 @@ def main():
             app.tray = trayicon.TrayIcon(app, win, messages, a.config)
         if "background:1" in asked:                   # only made ready: it shows when it is asked for
             return 0
+        was_open = win.get_visible()
         win.come_up()
+        if "call:now" in asked:                       # Doorman opens it, nobody asked
+            win.visit.begin(was_open)
+        else:
+            win.visit.stay()
         win.asked(asked)
         if a.contact:
             win.split.set_show_content(True)

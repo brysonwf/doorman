@@ -109,12 +109,32 @@ def use(app):
     wait()
     assert tuple(win.get_default_size()) == window.SIZE, win.get_default_size()
     assert 0 <= window.SIZE[0] - win.get_width() <= 10, win.get_width()     # without a compositor X11 draws a frame of 5
-    assert win.get_visible() and at_bottom(win) and win.get_focus() is None, win.get_focus()
+    assert win.get_visible() and at_bottom(win)
+    assert not isinstance(win.get_focus(), Gtk.Editable), "no cursor in a text field: the phone's keyboard would come up"
     win.entry.grab_focus()
     typing = win.get_focus()
     win.come_up()                                               # a call, while the owner types
     wait()
     assert typing and win.get_focus() is typing, win.get_focus()
+
+    from doormanlib import visit                                # a call opens it: it leaves after the call, unless it was used
+    visit.LINGER = 600
+    win.close()
+    for used in (False, True):
+        win.come_up()
+        win.calling = True
+        win.visit.begin(False)
+        wait(1)
+        assert win.get_visible() and win.visit.on, "it must stay during the call"
+        if used:
+            win.visit.stay()                                    # what a touch or a key does
+        win.calling = False
+        win.visit.over()
+        wait(1)
+        assert win.get_visible() is used, "it must leave after the call, unless it was used"
+    win.visit.begin(True)
+    wait(1)
+    assert win.get_visible(), "a window that was open stays open"
     print("all good", flush=True)
     os._exit(0)
 
