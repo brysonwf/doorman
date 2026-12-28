@@ -22,6 +22,9 @@ install -m 644 "$here/packaging/doorman-settings.desktop" "$p/usr/share/applicat
 install -D -m 644 "$here/packaging/doorman-ready.desktop" "$p/etc/xdg/autostart/doorman-ready.desktop"
 install -D -m 644 "$here/packaging/app.doorman.svg" "$p/usr/share/icons/hicolor/scalable/apps/app.doorman.svg"
 install -D -m 644 "$here/packaging/app.doorman-new.svg" "$p/usr/share/icons/hicolor/scalable/apps/app.doorman-new.svg"
+for i in app.doorman-tray app.doorman-tray-new; do
+	install -D -m 644 "$here/packaging/$i.svg" "$p/usr/share/icons/hicolor/scalable/apps/$i.svg"
+done
 [ -f "$here/packaging/hello.wav" ] && install -m 644 "$here/packaging/hello.wav" "$p/usr/share/doorman/sounds/" || true
 [ -d "$here/sounds" ] && install -m 644 "$here"/sounds/*.wav "$p/usr/share/doorman/sounds/" || true
 cat > "$p/DEBIAN/control" <<CTL
