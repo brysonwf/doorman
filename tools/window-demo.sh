@@ -1,7 +1,7 @@
 #!/bin/sh
 # Shows doorman-window with sample calls and texts (555 numbers) and one live call, then saves a screenshot.
 # Usage: tools/window-demo.sh OUT.png [live|idle|settings|contact] [more options of doorman-window]
-# SCREEN=508x714 in front: a phone's screen, one page at a time (without it a monitor, both pages). SCREEN=3840x2160 DPI=140: a big fine one.
+# SCREEN=508x714 in front: a phone's screen, one page at a time (without it a monitor, both pages).
 # Needs GTK 4 + libadwaita, and xvfb-run when there is no display.
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd); out=$(realpath -m "$1"); mode=${2:-live}; [ $# -lt 2 ] || shift 2; [ $# -gt 0 ] || set --
@@ -32,6 +32,6 @@ printf '[doorman]\nmessages = %s/msgs\n' "$d" > "$d/doorman.conf"
 run="python3 $here/doorman-window --config $d/doorman.conf --screenshot $out $*"; [ "$mode" != settings ] || run="$run --settings"
 [ "$mode" != contact ] || run="$run --contact"
 ! command -v dbus-run-session > /dev/null || run="dbus-run-session -- $run" # not the window that is open already
-if [ -z "$DISPLAY$WAYLAND_DISPLAY" ]; then xvfb-run -a -s "-screen 0 ${SCREEN:-1280x1024}x24 -dpi ${DPI:-96}" $run; else $run; fi
+if [ -z "$DISPLAY$WAYLAND_DISPLAY" ]; then xvfb-run -a -s "-screen 0 ${SCREEN:-1280x1024}x24" $run; else $run; fi
 rm -rf "$d" 2> /dev/null || true # a desktop service may still hold a mount in it
 echo "saved $out"
