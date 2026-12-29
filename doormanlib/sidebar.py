@@ -3,7 +3,7 @@ by itself, so contacts are only another order of the same list. The search box a
 contact and opens its conversation, to write or to call: no keypad, no New message button."""
 import re
 from gi.repository import Adw, GLib, Gtk, Pango
-from . import contacts, history, texts
+from . import contacts, fingers, history, texts
 
 ORDERS = ("recent", "name")
 
@@ -27,11 +27,12 @@ class Sidebar(Gtk.Box):
         self.number, self.callers, self.beside = None, [], False
         self.talks = Gtk.ListBox(css_classes=["navigation-sidebar", "threads"])
         self.talks.connect("row-activated", lambda _b, row: self.choose(row))
-        self.search = Gtk.SearchEntry(placeholder_text="Name or number", hexpand=True)
+        self.search = Gtk.SearchEntry(placeholder_text="Name or number", hexpand=True, css_classes=["find"])
         self.search.connect("search-changed", lambda _e: self.fill(self.last))
         self.search.connect("activate", self.enter)
         self.order = Gtk.DropDown.new_from_strings(["Recent", "Name"])
         self.order.set_tooltip_text("Sort by")
+        self.order.add_css_class("orders")
         self.sort(order)
         self.order.connect("notify::selected", lambda *_: (ordered(ORDERS[self.order.get_selected()]), self.fill(self.last)))
         top = Gtk.Box(spacing=8, margin_start=12, margin_end=12, margin_top=4, margin_bottom=8)
@@ -40,6 +41,7 @@ class Sidebar(Gtk.Box):
         self.append(top)
         self.scroll = Gtk.ScrolledWindow(child=self.talks, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.append(self.scroll)
+        self.touched, self.drawn = fingers.Touched(self.talks), {}
 
     def beside_it(self, beside):
         """beside: the conversation stands next to the list, so the list marks whose it is."""
@@ -110,13 +112,14 @@ class Sidebar(Gtk.Box):
         """number: whose conversation is open. callers: on the phone now. Left out: as before."""
         other = number and number != self.number
         self.last, self.number, self.callers = talks, number or self.number, self.callers if callers is None else callers
+        if self.touched.later(lambda: self.fill(self.last)):
+            return
         wanted = self.search.get_text().strip().lower()
         typed = typed_number(wanted)
         digits = re.sub(r"\D", "", wanted) if typed else None
-        self.talks.remove_all()
-        rows = self.everyone(talks)
+        shown, rows = [], self.everyone(talks)
         if typed and typed not in dict(rows):
-            self.talks.append(self._row(typed, "New message", new=True))
+            shown.append((typed, "New message", None, True, None))
         for number, entries in rows:
             said = " ".join(text for e in entries for _side, text in e["items"])
             if wanted and wanted not in f"{self.people.name(number)} {number} {said}".lower() and number != typed \
@@ -129,5 +132,18 @@ class Sidebar(Gtk.Box):
                 second, side = contacts.last_line(entries[-1]), history.clock(when) if day == "Today" else day
             if number in self.callers:
                 second, side = "Calling now", None
-            self.talks.append(self._row(number, "Blocked" if self.people.blocked(number) else second, side))
+            shown.append((number, "Blocked" if self.people.blocked(number) else second, side, False, self.people.name(number)))
+        self.show_rows(shown)
         self.mark(other)
+
+    def show_rows(self, shown):
+        """Only what is new or different is drawn; the rest stays, or moves."""
+        kept = {what: self.drawn.pop(what, None) or self._row(*what[:4]) for what in shown}
+        for row in self.drawn.values():
+            self.talks.remove(row)
+        for i, row in enumerate(kept.values()):
+            if self.talks.get_row_at_index(i) is not row:
+                if row.get_parent():
+                    self.talks.remove(row)
+                self.talks.insert(row, i)
+        self.drawn = kept

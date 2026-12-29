@@ -20,6 +20,7 @@ on any Linux phone with ModemManager, and on a computer with a SIP line.
 
 - **Calls:** dial (type the number in the search box), answer, decline, mute, speaker, keys during a call,
   a second call (hold and switch), missed calls, `tel:` links.
+- **Above each conversation:** name, number, email and address. Tap the number to call, the name to edit the contact.
 - **Texts and picture messages:** one conversation per person, search, `sms:` links.
 - **Contacts:** whoever calls or texts is added by itself; one list, by newest or by name. Name, email, address, notes, block,
   import a `.vcf` file.

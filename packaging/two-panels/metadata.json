@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Id": "doorman-two-panels",
+        "Name": "Doorman on both screens",
+        "Description": "A phone with two screens and no monitor: Doorman opens over both, the contacts on one and the conversation on the other.",
+        "License": "GPL-2.0-or-later",
+        "EnabledByDefault": true
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

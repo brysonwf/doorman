@@ -2,6 +2,7 @@
 """One contact, as a page of the window: the picture and the name, call, message, the fields to fill in, block.
 What is typed is kept when the page is left: there is nothing to confirm."""
 from gi.repository import Adw, Gtk
+from .fingers import once
 
 FIELDS = (("name", "Name"), ("email", "Email"), ("address", "Address"), ("notes", "Notes"))
 
@@ -17,7 +18,7 @@ class Person(Adw.PreferencesPage):
         buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, margin_top=6)
         for icon, words, clicked in (("call-start-symbolic", "Call", call), ("mail-message-new-symbolic", "Message", write)):
             button = Gtk.Button(child=Adw.ButtonContent(icon_name=icon, label=words), css_classes=["pill"])
-            button.connect("clicked", lambda _b, act=clicked: act())
+            button.connect("clicked", once(lambda _b, act=clicked: act()))
             buttons.append(button)
         top = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for child in (self.face, self.title, buttons):

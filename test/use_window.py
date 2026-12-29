@@ -58,6 +58,7 @@ def during_a_call(win, two):
         json.dump(now, f)
     wait(1.5)
     assert win.number == "(555) 555-0177" and win.split.get_show_content(), win.number
+    assert not win.strip.call.get_sensitive(), "on the phone already"
     if two:
         row = win.side.talks.get_selected_row()
         assert row.number == win.number and row.get_index() == 0, row.number
@@ -115,22 +116,29 @@ def use(app):
     win.side.search.emit("activate")
     wait()
     assert win.number == "(555) 555-0123" and win.split.get_show_content(), win.number
-    assert "(555) 555-0123" in win.people.people and win.side.search.get_text() == "" and win.dial.get_visible()
+    assert "(555) 555-0123" in win.people.people and win.side.search.get_text() == "" and win.strip.call.get_visible()
 
-    win.pencil.emit("clicked")
+    assert win.strip.who.get_text() == "Add name" and win.strip.number.get_label() == win.number     # the number once
+    assert not win.strip.more.get_visible(), "nothing known, no empty line"
+    win.strip.name.emit("clicked")
     wait()
     card = win.inner.get_visible_page().card
     card.rows["name"].set_text("Marina")
     card.rows["email"].set_text("dock@example.com")
     win.inner.pop()
     wait()
-    assert win.who.get_text() == "Marina", win.who.get_text()
+    assert win.strip.who.get_text() == "Marina", win.strip.who.get_text()
+    assert win.strip.email.get_text() == "dock@example.com" and win.strip.more.get_visible() and not win.strip.address.get_visible()
+    called = []
+    win.phone.dial = called.append
+    win.strip.call.emit("clicked")                              # the number is the call button
+    assert called == ["+15555550123"], called
     with open(os.path.join(home, "contacts.json")) as f:
         assert json.load(f)["(555) 555-0123"] == {"name": "Marina", "email": "dock@example.com"}
 
     win.settings()
     wait()
-    assert len(app.get_windows()) == 1 and win.nav.get_visible_page().get_title() == "Settings"
+    assert len(app.get_windows()) == 1 and (win.nav if win.split.get_collapsed() else win.inner).get_visible_page().get_title() == "Settings"
     win.open("(555) 555-0142")
     wait()
     assert win.nav.get_visible_page().get_tag() == "home" and at_bottom(win)

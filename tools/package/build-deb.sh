@@ -25,6 +25,10 @@ install -D -m 644 "$here/packaging/app.doorman-new.svg" "$p/usr/share/icons/hico
 for i in app.doorman-tray app.doorman-tray-new; do
 	install -D -m 644 "$here/packaging/$i.svg" "$p/usr/share/icons/hicolor/scalable/apps/$i.svg"
 done
+# KWin: over both screens of a phone that has two
+k=$p/usr/share/kwin/scripts/doorman-two-panels
+install -D -m 644 "$here/packaging/two-panels/metadata.json" "$k/metadata.json"
+install -D -m 644 "$here/packaging/two-panels/contents/code/main.js" "$k/contents/code/main.js"
 [ -f "$here/packaging/hello.wav" ] && install -m 644 "$here/packaging/hello.wav" "$p/usr/share/doorman/sounds/" || true
 [ -d "$here/sounds" ] && install -m 644 "$here"/sounds/*.wav "$p/usr/share/doorman/sounds/" || true
 cat > "$p/DEBIAN/control" <<CTL
