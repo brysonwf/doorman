@@ -28,7 +28,7 @@ loader.exec_module(window)
 SAM, LONG = "(555) 555-0123", "(555) 555-0142"
 NAMES = ("Alex Harbor", "Bea Winter", "Cleo Marsh", "Dentist", "Eli Stone", "Fay Brook", "Gus Field", "Hana Lake", "Ivo Hill", "Jo Dune", "Kai Reed", "Lu Pine")
 PEOPLE = {SAM: {"name": "Sam Rivers", "email": "sam@example.com", "address": "12 Harbor Street, Sampletown"},
-          LONG: {"name": "Alexandria Montgomery-Featherstonehaugh, Harbor Office", "email": "alexandria.montgomery@harbor-office.example.com",
+          LONG: {"name": "Alexandria Montgomery-Featherstonehaugh, Harbor Office", "email": "alexandria.montgomery.harbor.office@example.com",
                  "address": "Building 4, 12345 Old Lighthouse Boulevard North, Suite 200, Sampletown"},
           **{f"(555) 555-02{i:02d}": {"name": n} for i, n in enumerate(NAMES)}}
 

@@ -9,7 +9,7 @@ from gi.repository import Adw, GLib  # noqa: E402
 
 FULL, BARE, LONG, NAMED = "(555) 555-0123", "(555) 555-0177", "(555) 555-0142", "(555) 555-0160"
 PEOPLE = {FULL: {"name": "Sam Rivers", "email": "sam@example.com", "address": "12 Harbor Street, Sampletown"}, BARE: {"auto": True},
-          LONG: {"name": "Alexandria Montgomery-Featherstonehaugh, Harbor Office", "email": "alexandria.montgomery@harbor-office.example.com",
+          LONG: {"name": "Alexandria Montgomery-Featherstonehaugh, Harbor Office", "email": "alexandria.montgomery.harbor.office@example.com",
                  "address": "Building 4, 12345 Old Lighthouse Boulevard North, Suite 200, Sampletown, NC 28000"}, NAMED: {"name": "Dentist"}}
 out, home = os.path.abspath(sys.argv[1]), tempfile.mkdtemp()
 window.STATUS = window.history.STATUS = os.path.join(home, "none.json")
