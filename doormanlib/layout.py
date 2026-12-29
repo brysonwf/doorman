@@ -14,6 +14,12 @@ def wide(monitor):
     return not own_screen(monitor) and room.width >= 2 * PANEL[0] and room.height >= PANEL[1]
 
 
+def both(display):
+    """The phone's own two screens side by side, and no monitor: KWin's script packaging/two-panels lays the window over both."""
+    rooms = sorted((m.get_geometry() for m in display.get_monitors() if own_screen(m)), key=lambda r: r.x)
+    return len(rooms) == 2 == len(display.get_monitors()) and rooms[0].y == rooms[1].y and abs(rooms[0].x + rooms[0].width - rooms[1].x) < 2
+
+
 def expected(display):
     """The monitor it will open on: a window cannot know, but one plugged into the phone is the main desktop."""
     monitors = list(display.get_monitors())
@@ -62,7 +68,7 @@ class Layout:
         monitor = surface and self.window.get_display().get_monitor_at_surface(surface)
         if not monitor:                                       # closed meanwhile
             return False
-        if own_screen(monitor) and self.window.get_width() > PANEL[0]:                      # no room for two
+        if own_screen(monitor) and self.window.get_width() > PANEL[0] and not both(self.window.get_display()):                      # no room for two
             self.window.set_default_size(*PANEL)
         elif self.opening and self.tries < 2 and wide(monitor) and self.window.get_width() < self.size(monitor)[0] - 20:
             self._again(self.size(monitor))                   # 20: X11's frame takes 10
