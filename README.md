@@ -13,8 +13,8 @@ If it rings, it works like an old answering machine: once the caller talks, the 
 
 Calls, messages and texts with one person are one conversation. Everything stays on the phone.
 
-Built for the Surface Duo 2 on [OpenDuo](https://github.com/Andy1210/OpenDuo) (Debian 13); it runs on any Linux phone with
-ModemManager, and on a computer with a SIP line.
+Built for the Surface Duo 2 with KDE Plasma (Debian 13, on the drivers of [OpenDuo](https://github.com/Andy1210/OpenDuo)); it runs
+on any Linux phone with ModemManager, and on a computer with a SIP line.
 
 ## What it does
 
