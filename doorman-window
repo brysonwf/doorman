@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
-from doormanlib import callbar, chatview, closebutton, config, contacts, history, layout, onescreen, person, phone
+from doormanlib import callbar, chatview, closebutton, config, contacts, history, layout, onescreen, outbox, person, phone
 from doormanlib import settings, sidebar, splash, strip, texts, trayicon, visit
 from doormanlib.compose import Composer
 from doormanlib.status import STATUS
@@ -24,8 +24,9 @@ class Window(Composer, Adw.ApplicationWindow):
         self.insisted = False
         self.messages, self.conf, self.seen, self.number, self.talks, self.callers, self.calling = messages, conf, None, None, [], [], False
         self.people = contacts.Contacts(os.path.join(os.path.dirname(conf), "contacts.json"))
+        self.past, self.outbox = [], outbox.Outbox(messages, self.outbox_changed)
         chatview.load_css()
-        self.chat = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_top=6, margin_bottom=12)
+        self.chat = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=12)
         clamp = Adw.Clamp(maximum_size=640, child=self.chat)
         self.scroll = chatview.Follow(clamp)
         self.stage = Gtk.Label(xalign=0.5, wrap=True, css_classes=["dim-label"])
@@ -142,11 +143,12 @@ class Window(Composer, Adw.ApplicationWindow):
                                 f"{history.STAGES.get(c['stage'], c['stage'])} · {chatview.since_text(c['since'])}{said}")
         if stamp != self.seen:
             self.seen = stamp
-            past = history.past(self.messages)
+            waiting = self.outbox.entries()               # first: what it writes down is in the past then
+            self.past = history.past(self.messages)
             callers = [history.pretty(c["number"]) for c in current] + ([mine] if mine else [])
             self.callers = callers
-            self.people.seen([e["number"] for e in past] + callers)
-            self.talks = contacts.threads(past)
+            self.people.seen([e["number"] for e in self.past] + callers)
+            self.talks = contacts.threads(self.past + waiting)
             if callers and not (self.calling and self.number in callers):       # someone is calling: show that conversation
                 self.number = self.number if self.number in callers else callers[-1]
                 self.home()
@@ -171,11 +173,29 @@ class Window(Composer, Adw.ApplicationWindow):
         self.entry.set_placeholder_text("Doorman says this to them" if held else "Text Message")
         self.attach.set_visible(not held)
         real = bool(self.number) and any(ch.isdigit() for ch in self.number)       # not "unknown"
-        chatview.fill(self.chat, dict(self.talks).get(self.number, []),
-                      [c for c in current if history.pretty(c["number"]) == self.number],
-                      Adw.StyleManager.get_default().get_dark())
+        self.talk(current)
         self.entry.set_sensitive(real)
+
+    def talk(self, current):
+        """The conversation. Drawn again only if something changed in it."""
+        drawn = chatview.cells(dict(self.talks).get(self.number, []), [c for c in current if history.pretty(c["number"]) == self.number],
+                               Adw.StyleManager.get_default().get_dark())
+        if chatview.fill(self.chat, drawn, self.outbox.again):
+            self.scroll.went_on()
         self.scroll.to_bottom()
+
+    def sent_one(self):
+        """Sent just now: the conversation first, the list after the movement."""
+        self.talks = contacts.threads(self.past + self.outbox.entries())
+        self.scroll.held = True
+        self.talk([])
+        self.scroll.lift(self.chat)
+        GLib.timeout_add(350, self.outbox_changed)
+
+    def outbox_changed(self):
+        self.seen = None
+        self.refresh()
+        return False
 
     def open(self, number):
         self.home()

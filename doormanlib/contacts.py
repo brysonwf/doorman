@@ -125,4 +125,6 @@ def threads(entries):
 def last_line(entry):
     side, text = entry["items"][-1]
     text = "Picture" if text.startswith("file://") else text
+    if entry.get("state") == "failed":
+        return f"Not sent: {text}"
     return f"You: {text}" if side == "you" and entry.get("kind") == "text" else text

@@ -87,8 +87,8 @@ class Watcher:
             self._call(path, MESSAGE, "Delete")               # it is kept here now
 
 
-def send(number, path, done, bus=None):
-    """One picture; done(None) once it is on its way, or done(what went wrong)."""
+def send(number, path, done, handed=lambda: None, bus=None):
+    """One picture. handed(): mmsd-tng has it and goes on trying by itself, for hours. done(None): it is sent; or done(what went wrong)."""
     kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
     try:
         bus = bus or Gio.bus_get_sync(Gio.BusType.SESSION)
@@ -97,10 +97,17 @@ def send(number, path, done, bus=None):
 
     def sent(bus, result):
         try:
-            bus.call_finish(result)
-            done(None)
+            message = bus.call_finish(result).unpack()[0]
         except GLib.Error as e:
-            done(e.message)
+            return done(e.message)
+        handed()
+
+        def told(_b, _s, _p, _i, _n, args):
+            name, value = args.unpack()
+            if name.lower() == "status" and value in ("sent", "sending_failed"):
+                bus.signal_unsubscribe(watch)
+                done(None if value == "sent" else "The network did not take the picture")
+        watch = bus.signal_subscribe(None, MESSAGE, "PropertyChanged", message, None, Gio.DBusSignalFlags.NONE, told)
 
     def services(bus, result):
         try:
