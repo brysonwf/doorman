@@ -22,7 +22,12 @@ CSS = b"""
 .threads .when { font-size: 0.82em; opacity: 0.55; }
 .threads row:selected { background: #0a84ff; color: white; }
 .threads row:selected .preview, .threads row:selected .when { opacity: 0.85; }
-.who { font-size: 0.82em; font-weight: 600; }
+.who { font-weight: 700; }
+.name { min-height: 40px; padding: 0 8px; }
+.number { min-height: 40px; padding: 0 14px 0 10px; border-radius: 20px; background: alpha(#30b158, 0.2); }
+.number image { color: #30b158; }
+.more { min-height: 26px; padding: 0 8px; margin: 0 6px 4px 6px; font-weight: normal; font-size: 0.9em; }
+.more label { opacity: 0.75; }
 .second { background: alpha(currentColor, 0.08); border-radius: 14px; padding: 8px 12px; }
 .key:checked { background: #0a84ff; color: white; }
 .note { font-size: 0.82em; opacity: 0.6; margin: 6px 0; }
