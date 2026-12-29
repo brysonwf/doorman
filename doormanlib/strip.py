@@ -1,6 +1,7 @@
 """The strip over a conversation: who it is. The name (it opens their contact page) and their number, which is the call button; under
 them the email and the address, if there are any. No picture: the list has it (2026-12-29)."""
 from gi.repository import Adw, Gtk, Pango
+from .fingers import once
 
 
 def line(*classes, **more):
@@ -16,7 +17,7 @@ class Strip:
         view.header.pack_start(self.name)
         self.number = Adw.ButtonContent(icon_name="call-start-symbolic")
         self.call = Gtk.Button(child=self.number, css_classes=["number"], valign=Gtk.Align.CENTER)
-        self.call.connect("clicked", lambda _b: call())
+        self.call.connect("clicked", once(lambda _b: call()))
         view.header.pack_end(self.call)
         # Too long for one line together: the longer one gets the dots
         self.email, self.address = line(), line()

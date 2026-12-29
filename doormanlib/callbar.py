@@ -58,6 +58,7 @@ class CallBar(Gtk.Revealer):
             path, call = None, None
         self.path = path
         self.set_reveal_child(bool(call))
+        self.set_can_target(bool(call))                    # a tap on the bar while it slides away would swallow the next one
         if not call:
             self.sounding = None
             return None

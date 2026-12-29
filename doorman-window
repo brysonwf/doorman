@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
-from doormanlib import callbar, chatview, closebutton, config, contacts, history, layout, onescreen, outbox, person, phone
+from doormanlib import callbar, chatview, closebutton, config, contacts, fingers, history, layout, onescreen, outbox, person, phone
 from doormanlib import settings, sidebar, splash, strip, texts, trayicon, visit
 from doormanlib.compose import Composer
 from doormanlib.status import STATUS
@@ -63,6 +63,7 @@ class Window(Composer, Adw.ApplicationWindow):
         self.refresh()
         GLib.timeout_add(500, self.tick)
         self.connect("close-request", self.away)
+        fingers.settle(self)
         self.visit = visit.Visit(self)
 
     def away(self, *_a):
@@ -112,6 +113,7 @@ class Window(Composer, Adw.ApplicationWindow):
             header.pack_end(button)
         view.add_top_bar(header)
         view.header = header
+        fingers.still(view)
         return view
 
     def settings(self):
