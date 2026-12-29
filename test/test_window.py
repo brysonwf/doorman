@@ -169,12 +169,12 @@ class LayoutTest(unittest.TestCase):
         from types import SimpleNamespace as Some
         from doormanlib import layout
 
-        def monitor(name, width, height, mm):
-            return Some(get_connector=lambda: name, get_geometry=lambda: Some(width=width, height=height), get_width_mm=lambda: mm)
-        for m, wide, scale in ((monitor("DSI-1", 508, 714, 85), False, 1), (monitor("DP-1", 3840, 2160, 597), True, 1.5),     # 27 inches
-                               (monitor("DP-1", 3840, 2160, 940), True, 1), (monitor("DP-1", 1920, 1080, 530), True, 1),      # 42 and 24
-                               (monitor("DP-1", 3840, 2160, 0), True, 1), (monitor("DP-1", 800, 600, 0), False, 1)):
-            self.assertEqual((layout.wide(m), layout.text_scale(m)), (wide, scale), m.get_geometry())
+        def monitor(name, width, height):
+            return Some(get_connector=lambda: name, get_geometry=lambda: Some(width=width, height=height))
+        one, two = (508, 714), (1016, 714)
+        for m, size in ((monitor("DSI-1", 508, 714), one), (monitor("DP-1", 3840, 2160), two), (monitor("DP-1", 1920, 1080), two),
+                        (monitor("DP-1", 800, 600), one)):
+            self.assertEqual((layout.wide(m), layout.Layout.size(None, m)), (size == two, size), m.get_geometry())
 
 
 @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run, GTK 4 and libadwaita")
