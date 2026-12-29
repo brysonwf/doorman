@@ -20,9 +20,20 @@ function panels() {
 
 function others() { return workspace.windowList().filter(w => w.normalWindow && !doorman(w) && !w.minimized && !w.skipTaskbar); }
 
+// Over both screens it is maximized in its height only. Fully maximized, KWin lays it over one screen again whenever the on-screen keyboard
+// moves, the two sizes chase each other and fingers miss. Doorman asks for the full width itself then (doormanlib/layout.py).
+function state(w, wide) {
+    if (busy) return;
+    busy = true;
+    w.setMaximize(true, !wide);
+    busy = false;
+}
+
 function place(w) {
     const two = panels();
+    if (!two && !busy && w.maximizeMode === 1) w.setMaximize(false, false);         // a monitor came
     if (busy || !two || w.fullScreen || w.minimized || w.move || w.resize) return;
+    state(w, !shared);
     const [l, r] = two.map(area), now = w.frameGeometry;
     let x = l.x, width = r.x + r.width - l.x;
     if (shared) {
@@ -39,14 +50,34 @@ function place(w) {
     busy = false;
 }
 
+// lower than the screen, but is the keyboard really there? It can be gone again before the window has followed
+function lower() {
+    known.filter(w => panels() && w.frameGeometry.height < area(panels()[0]).height - 1).forEach(w =>
+        callDBus("org.kde.KWin", "/VirtualKeyboard", "org.freedesktop.DBus.Properties", "Get", "org.kde.kwin.VirtualKeyboard", "visible", up => {
+            const two = panels(), now = w.frameGeometry;
+            if (up || !two) return;
+            w.frameGeometry = { x: now.x, y: area(two[0]).y, width: now.width, height: area(two[0]).height };
+        }));
+}
+const check = new QTimer();
+check.interval = 500;
+check.singleShot = true;
+check.timeout.connect(lower);
+
 function placeAll() { known.forEach(place); }
+
+// Plasma Mobile's script maximizes the window fully in the same moment, before or after us: the last word is ours
+const again = new QTimer();
+again.interval = 0;
+again.singleShot = true;
+again.timeout.connect(placeAll);
 
 function take(w) {
     if (!doorman(w)) return;
     if (known.indexOf(w) < 0) {
         known.push(w);
-        w.frameGeometryChanged.connect(() => place(w));
-        w.maximizedChanged.connect(() => place(w));
+        w.frameGeometryChanged.connect(() => { place(w); check.start(); });
+        w.maximizedChanged.connect(() => { place(w); again.start(); });
         w.minimizedChanged.connect(() => { if (!w.minimized) shared = false; place(w); });
     }
     shared = false;
@@ -65,6 +96,7 @@ workspace.windowActivated.connect(w => {
     if (!doorman(w)) shared = true;
     else if (!others().length) shared = false;
     placeAll();
+    again.start();
 });
 // a screen came or went: its place, and what Plasma's own script does about it, follow a moment later
 const later = new QTimer();

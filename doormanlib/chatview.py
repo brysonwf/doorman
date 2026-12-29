@@ -21,31 +21,41 @@ CSS = b"""
 .you.down { border-bottom-right-radius: 4px; }
 .mark { background: #e9e9eb; border-radius: 15px; padding: 2px 7px; font-size: 0.95em; border: 2px solid @window_bg_color; }
 .mark.dark { background: #3b3b3d; }
+window.over { border-radius: 0; box-shadow: none; }
 .threads row { border-radius: 10px; }
 .threads .preview { font-size: 0.9em; opacity: 0.6; }
 .threads .when { font-size: 0.82em; opacity: 0.55; }
 .threads row:selected { background: #0a84ff; color: white; }
 .threads row:selected .preview, .threads row:selected .when { opacity: 0.85; }
 .who { font-weight: 700; }
-.name { min-height: 40px; padding: 0 8px; }
-.number { min-height: 40px; padding: 0 14px 0 10px; border-radius: 20px; background: alpha(#30b158, 0.2); }
+/* A finger needs 42 points (7 mm on a Surface Duo), for the main things 54 (9 mm): the button is that big, what is drawn in it is not */
+.name { min-height: 42px; padding: 0 8px; }
+.number { min-height: 54px; padding: 0 4px; background: none; box-shadow: none; }
+.number > * { min-height: 40px; padding: 0 14px 0 10px; border-radius: 20px; background: alpha(#30b158, 0.2); }
+.number:hover > * { background: alpha(#30b158, 0.3); }
+headerbar button.flat:not(.number):not(.name), headerbar button.back, headerbar .back button, .tool, .orders > button { min-width: 42px; min-height: 42px; }
+.find { min-height: 42px; }
+spinbutton > button { min-width: 42px; min-height: 42px; }
 .number image { color: #30b158; }
-.more { min-height: 26px; padding: 0 8px; margin: 0 6px 4px 6px; font-weight: normal; font-size: 0.9em; }
+.more { padding: 0 8px; margin: 0 6px 6px 6px; font-size: 0.9em; }
 .more label { opacity: 0.75; }
 .second { background: alpha(currentColor, 0.08); border-radius: 14px; padding: 8px 12px; }
 .key:checked { background: #0a84ff; color: white; }
 .note { font-size: 0.82em; opacity: 0.6; margin: 6px 0; }
 .stamp { font-size: 0.8em; opacity: 0.6; margin: 16px 0 6px 0; }
-.again { font-size: 0.8em; font-weight: normal; color: #ff453a; min-height: 36px; margin: 4px 0; }
-.pickup { background: #30b158; color: white; font-weight: bold; min-height: 52px; font-size: 1.15em; }
+.again { font-size: 0.8em; font-weight: normal; color: #ff453a; min-height: 42px; margin: 0; }
+.pickup { background: #30b158; color: white; font-weight: bold; min-height: 54px; font-size: 1.15em; }
 .pickup:hover { background: #3cc766; }
-.key { min-width: 52px; min-height: 52px; font-size: 1.2em; padding: 0; }
+.key { min-width: 54px; min-height: 54px; font-size: 1.2em; padding: 0; }
 .hangup { background: #ff453a; color: white; }
 .compose { border-radius: 19px; padding: 2px 6px 2px 14px; min-height: 36px; background: transparent;
            border: 1px solid alpha(currentColor, 0.25); }
-.send { background: #0a84ff; color: white; min-width: 30px; min-height: 30px; padding: 0; }
-.plus { min-width: 30px; min-height: 30px; padding: 0; }
-.send:disabled { background: alpha(@window_fg_color, 0.1); color: alpha(@window_fg_color, 0.4); }
+.send, .plus { background: none; box-shadow: none; min-width: 54px; min-height: 54px; padding: 0; }
+.plus { min-width: 42px; }
+.send image, .plus image { min-width: 30px; min-height: 30px; border-radius: 15px; background: alpha(@window_fg_color, 0.1); }
+.send image { background: #0a84ff; color: white; }
+.send:active image, .plus:active image { opacity: 0.6; }
+.send:disabled image { background: alpha(@window_fg_color, 0.1); color: alpha(@window_fg_color, 0.4); }
 """
 PAUSE = timedelta(hours=1)                               # a new time stamp after this long
 
@@ -197,7 +207,7 @@ class Follow(Gtk.ScrolledWindow):
     def __init__(self, child):
         self.rise, self.smooth = Rise(child=child), False
         super().__init__(child=self.rise, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.held, adj = True, self.get_vadjustment()
+        self.held, self.number, adj = True, None, self.get_vadjustment()
         adj.connect("changed", lambda _a: GLib.idle_add(self.settle, priority=GLib.PRIORITY_HIGH_IDLE))
         adj.connect("value-changed", self.moved)
         self.connect("map", lambda _w: self.to_bottom())             # it comes into sight: at the newest message
@@ -228,6 +238,13 @@ class Follow(Gtk.ScrolledWindow):
             wrap = Rise(child=newest)
             wrap.floor = self
             box.append(wrap)
+
+    def turn_to(self, number):
+        """Another conversation starts at its newest message; in the same one whoever reads further up stays there."""
+        if number != self.number:
+            self.number = number
+            self.held = True
+        self.settle()
 
     def to_bottom(self):
         self.held = True

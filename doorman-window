@@ -59,7 +59,7 @@ class Window(Composer, Adw.ApplicationWindow):
         self.layout.as_new()
         self.nav.add(Adw.NavigationPage(child=self.split, title="Doorman", tag="home"))
         self.toasts = Adw.ToastOverlay(child=self.nav)
-        self.set_content(splash.wrap(self.toasts, "Doorman"))
+        self.set_content(layout.Frame(splash.wrap(self.toasts, "Doorman")))
         self.refresh()
         GLib.timeout_add(500, self.tick)
         self.connect("close-request", self.away)
@@ -110,6 +110,7 @@ class Window(Composer, Adw.ApplicationWindow):
         view = Adw.ToolbarView(content=content)
         header = closebutton.closable(Adw.HeaderBar(title_widget=title, show_start_title_buttons=False, show_end_title_buttons=False))
         if button:
+            button.add_css_class("tool")
             header.pack_end(button)
         view.add_top_bar(header)
         view.header = header
@@ -118,7 +119,8 @@ class Window(Composer, Adw.ApplicationWindow):
 
     def settings(self):
         self.home()
-        self.nav.push(Adw.NavigationPage(title="Settings", child=self.pane(None, settings.page(self.conf), None)))
+        view = self.nav if self.split.get_collapsed() else self.inner            # beside the list, never across a hinge
+        view.push(Adw.NavigationPage(title="Settings", child=self.pane(None, settings.page(self.conf), None)))
 
     def stamp(self):
         out = []
@@ -184,7 +186,7 @@ class Window(Composer, Adw.ApplicationWindow):
                                Adw.StyleManager.get_default().get_dark())
         if chatview.fill(self.chat, drawn, self.outbox.again):
             self.scroll.went_on()
-        self.scroll.to_bottom()
+        self.scroll.turn_to(self.number)
 
     def sent_one(self):
         """Sent just now: the conversation first, the list after the movement."""
@@ -238,8 +240,9 @@ class Window(Composer, Adw.ApplicationWindow):
         self.inner.push(page)
 
     def contact_left(self, _view, page):
-        page.card.save()
-        self.draw()
+        if hasattr(page, "card"):                     # not the settings
+            page.card.save()
+            self.draw()
 
     def pick_up(self, _button):
         open(TAKE, "w").close()

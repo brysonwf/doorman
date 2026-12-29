@@ -138,7 +138,7 @@ def use(app):
 
     win.settings()
     wait()
-    assert len(app.get_windows()) == 1 and win.nav.get_visible_page().get_title() == "Settings"
+    assert len(app.get_windows()) == 1 and (win.nav if win.split.get_collapsed() else win.inner).get_visible_page().get_title() == "Settings"
     win.open("(555) 555-0142")
     wait()
     assert win.nav.get_visible_page().get_tag() == "home" and at_bottom(win)

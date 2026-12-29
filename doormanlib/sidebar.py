@@ -27,11 +27,12 @@ class Sidebar(Gtk.Box):
         self.number, self.callers, self.beside = None, [], False
         self.talks = Gtk.ListBox(css_classes=["navigation-sidebar", "threads"])
         self.talks.connect("row-activated", lambda _b, row: self.choose(row))
-        self.search = Gtk.SearchEntry(placeholder_text="Name or number", hexpand=True)
+        self.search = Gtk.SearchEntry(placeholder_text="Name or number", hexpand=True, css_classes=["find"])
         self.search.connect("search-changed", lambda _e: self.fill(self.last))
         self.search.connect("activate", self.enter)
         self.order = Gtk.DropDown.new_from_strings(["Recent", "Name"])
         self.order.set_tooltip_text("Sort by")
+        self.order.add_css_class("orders")
         self.sort(order)
         self.order.connect("notify::selected", lambda *_: (ordered(ORDERS[self.order.get_selected()]), self.fill(self.last)))
         top = Gtk.Box(spacing=8, margin_start=12, margin_end=12, margin_top=4, margin_bottom=8)

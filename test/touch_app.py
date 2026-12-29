@@ -39,8 +39,10 @@ def plain(number):
 
 class About:
     name, app_id = "Doorman", "app.doorman"
-    main = ("Send", "Answer", "Hang up", "(555) 555-0123", "Text Message", "Pick up")      # by their name or their hint
-    may_shorten = ("preview", "who", "heading", "")                # a list shows the beginning; the contact page has all of it
+    far_on_purpose = ("(555) 555-0123",)                  # the call button belongs in the corner
+    spreads = True                                        # it lies over both panels
+    main = ("Send", "Answer", "Hang up", "(555) 555-0123", "Pick up")      # by their name or their hint
+    may_shorten = ("preview", "who", "heading", "part")                # a list shows the beginning; the contact page has all of it
     leave_alone = ("Import contacts", "Send a picture", "list-add")      # they open the desktop's file window, which is not here
 
     every_row = ("contact", "settings")                             # elsewhere three rows of a list stand for all
@@ -85,6 +87,7 @@ class About:
     # the screens
     def home(self, robot):
         win = self.win
+        win.people.block(SAM, False)
         for child in robot_popovers(win):
             child.popdown()
         win.phone.calls.clear()
@@ -153,7 +156,8 @@ class About:
         def note(number):
             self.opened += 1
             old(number)
-        self.win.side.opened = note
+        if old.__name__ != "note":                            # once, not once per layout
+            self.win.side.opened = note
         yield "Opening a conversation, while a text comes in", lambda: robot.screen("list"), "Sam", opened, lambda: self.disturb(robot)
         yield "Calling", lambda: robot.screen("conversation"), self._number() if hasattr(self.win, "strip") else "Call", lambda: len(self.called), None
         yield "Hanging up", lambda: robot.screen("in a call"), "Hang up", lambda: self.called.count("hang_up"), None
@@ -205,7 +209,7 @@ class About:
             robot.tap(next(c for c in robot.seen() if c.x < 60 and c.y < 60), .5, .09, 1.5)
             report.check(not robot.desk.keyboard(), "Keyboard", "the keyboard stays open over the list after going back", where)
 
-    # in Bryson's words: (name, most taps, the steps, is it done)
+    # in the owner's words: (name, most taps, the steps, is it done)
     def tasks(self, robot):
         import keyboard
         side = 507 if robot.desk.window()[2] > 520 else 0

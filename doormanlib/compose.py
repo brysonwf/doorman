@@ -32,7 +32,10 @@ class Composer:
         for button in (self.send_button, self.attach):        # the cursor stays in the box, so the keyboard stays open
             button.set_focus_on_click(False)
             button.set_focusable(False)
-        row = Gtk.Box(spacing=8, margin_start=14, margin_end=14, margin_top=6, margin_bottom=12)
+            button.get_child().set_halign(Gtk.Align.CENTER)   # what is drawn is smaller than what a finger may hit
+            button.get_child().set_valign(Gtk.Align.CENTER)
+        row = Gtk.Box(spacing=6, margin_start=8, margin_end=2, margin_bottom=4)
+        self.entry.set_valign(Gtk.Align.CENTER)
         row.append(self.attach)
         row.append(self.entry)
         row.append(self.send_button)
