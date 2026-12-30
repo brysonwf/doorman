@@ -1,6 +1,7 @@
 """The strip over a conversation: who it is. The name (it opens their contact page) and their number, which is the call button; under
 them the email and the address, if there are any. No picture: the list has it (2026-12-29)."""
 from gi.repository import Adw, Gtk, Pango
+from . import contacts
 from .fingers import once
 
 
@@ -30,20 +31,18 @@ class Strip:
 
     def show(self, number, people, busy):
         """busy: they are on the phone now, so there is nobody to call."""
-        real = bool(number) and any(ch.isdigit() for ch in number)            # not "unknown"
-        entry = people.entry(number) if real else {}
-        name = people.name(number) if number else "Doorman"
-        self.who.set_text("Add name" if real and name == number else name)
-        (self.who.add_css_class if real and name == number else self.who.remove_css_class)("dim-label")
-        self.name.set_sensitive(real)
-        self.name.set_tooltip_text(f"{name}: open this contact" if real else None)
-        self.call.set_visible(real)
+        who = contacts.head(people, number)
+        self.who.set_text(who["name"])
+        (self.who.remove_css_class if who["known"] else self.who.add_css_class)("dim-label")
+        self.name.set_sensitive(who["real"])
+        self.name.set_tooltip_text(f"{people.name(number)}: open this contact" if who["real"] else None)
+        self.call.set_visible(who["real"])
         self.call.set_sensitive(not busy)
-        self.number.set_label(number or "")
+        self.number.set_label(who["number"])
         self.call.set_tooltip_text(f"Call {number}")
         self.call.update_property([Gtk.AccessibleProperty.LABEL], [f"Call {number}"])
-        for label, words in ((self.email, entry.get("email", "")), (self.address, entry.get("address", ""))):
+        for label, words in ((self.email, who["email"]), (self.address, who["address"])):
             label.set_text(words)
             label.set_visible(bool(words))
-        self.more.set_visible(self.email.get_visible() or self.address.get_visible())
-        self.more.set_tooltip_text("\n".join(filter(None, (entry.get("email"), entry.get("address")))) or None)
+        self.more.set_visible(bool(who["email"] or who["address"]))
+        self.more.set_tooltip_text("\n".join(filter(None, (who["email"], who["address"]))) or None)

@@ -5,7 +5,7 @@ from datetime import datetime
 from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from doormanlib import contacts, ownerscall, state
+from doormanlib import config, contacts, options, ownerscall, state
 from doormanlib.phone import ACTIVE, RINGING_IN, WAITING
 
 ANN, BOB = "(555) 555-0142", "(555) 555-0143"
@@ -110,9 +110,53 @@ class OwnersCall(unittest.TestCase):
         self.assertEqual(self.view(dict(ann, state=ACTIVE), dict(bob, state=5))["second"]["swap"], "Switch")
 
 
+class Head(unittest.TestCase):
+    def test_who_it_is(self):
+        people = contacts.Contacts(os.path.join(tempfile.mkdtemp(), "contacts.json"))
+        people.seen([ANN])
+        self.assertEqual([contacts.head(people, n)["name"] for n in (None, ANN, "unknown")], ["Doorman", "Add name", people.name("unknown")])
+        self.assertEqual([contacts.head(people, n)["real"] for n in (None, ANN, "unknown")], [False, True, False])
+        people.edit(ANN, {"name": "Ann", "email": "ann@example.com"})
+        self.assertEqual(contacts.head(people, ANN),
+                         {"name": "Ann", "number": ANN, "known": True, "real": True, "email": "ann@example.com", "address": ""})
+
+
+class Settings(unittest.TestCase):
+    def setUp(self):
+        self.path = os.path.join(tempfile.mkdtemp(), "doorman.conf")
+        self.timers = {}
+        self.options = options.Options(self.path, self.later, self.timers.pop)
+
+    def later(self, _ms, fn):
+        self.timers[len(self.timers) + 1] = fn
+        return len(self.timers)
+
+    def test_a_row_of_clicks_is_one_restart(self):
+        for seconds in (1, 2, 3):
+            self.options.number("answer_seconds", seconds)
+        self.options.notify(False)
+        cfg = config.load_config(self.path)
+        self.assertEqual((cfg["answer_seconds"], cfg["notify"], cfg["live_notify"], len(self.timers)), ("3", "", "", 1))
+        self.options.notify(True)
+        self.assertTrue(config.load_config(self.path)["live_notify"])
+
+    def test_never_amid_a_call(self):
+        for calls, starts in (([CALL], 0), ([], 1)):
+            with mock.patch.object(options.history, "now", lambda calls=calls: calls), mock.patch.object(options.subprocess, "Popen") as popen:
+                self.options.restart()
+                self.assertEqual(popen.call_count, starts)
+
+    def test_contacts_from_a_file(self):
+        cards = os.path.join(os.path.dirname(self.path), "a.vcf")
+        with open(cards, "w", encoding="utf-8") as f:
+            f.write("BEGIN:VCARD\nFN:Bob Sample\nTEL:+15555550143\nEND:VCARD\n")
+        self.assertEqual(self.options.take_cards(cards), "1 numbers added")
+        self.assertTrue(self.options.take_cards("/none.vcf").startswith("Not imported"))
+
+
 class NoToolkit(unittest.TestCase):
     def test_these_load_no_window_toolkit(self):
-        code = ("import sys; sys.path.insert(0, sys.argv[1]); from doormanlib import state, ownerscall; "
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); from doormanlib import options, ownerscall, state; "
                 "print([m for m in sys.modules if m.startswith('gi.repository.') and m[14:] in ('Gtk', 'Gdk', 'Adw')])")
         out = subprocess.run([sys.executable, "-c", code, os.path.join(HERE, "..")], capture_output=True, text=True, check=True).stdout
         self.assertEqual(out.strip(), "[]")
