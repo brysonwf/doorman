@@ -128,3 +128,12 @@ def last_line(entry):
     if entry.get("state") == "failed":
         return f"Not sent: {text}"
     return f"You: {text}" if side == "you" and entry.get("kind") == "text" else text
+
+
+def head(people, number):
+    """Who a conversation is with, for the strip over it: name, number, email, address; known: they have a name; real: not "unknown"."""
+    real = bool(number) and any(ch.isdigit() for ch in number)
+    entry, name = people.entry(number) if real else {}, people.name(number) if number else "Doorman"
+    known = not real or name != number
+    return {"name": name if known else "Add name", "number": number or "", "known": known, "real": real,
+            "email": entry.get("email", ""), "address": entry.get("address", "")}
