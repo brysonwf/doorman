@@ -13,6 +13,7 @@ Controls.ToolBar {
     signal sent()
 
     function write() { entry.forceActiveFocus() }
+    function rest() { entry.focus = false }                // the conversation is left: no cursor, no keyboard at the next one
     function send() {
         // The keyboard keeps the last word underlined, not yet in the box: it goes along
         if (!backend.send(entry.text, entry.cursorPosition, entry.preeditText))

@@ -31,11 +31,13 @@ FormCard.FormCardPage {
             return
         const number = person.number
         person = null
+        fields.forEach(f => f.rest())
         backend.keep(number, { name: name.text, email: email.text, address: address.text, notes: notes.text })
     }
 
     // The field being typed in stays in sight when the phone's keyboard makes the window lower
-    readonly property Item typing: [name, email, address, notes].find(f => f.fieldActiveFocus) ?? null
+    readonly property list<Item> fields: [name, email, address, notes]
+    readonly property Item typing: fields.find(f => f.fieldActiveFocus) ?? null
     function show() {
         if (!typing)
             return

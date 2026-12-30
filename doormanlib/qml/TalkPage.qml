@@ -18,6 +18,7 @@ Kirigami.ScrollablePage {
         chat.positionViewAtBeginning()
     }
     function write() { box.write() }
+    function rest() { box.rest() }
 
     title: backend.name
     titleDelegate: RowLayout {

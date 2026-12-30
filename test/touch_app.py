@@ -214,6 +214,7 @@ class About:
 
 
 def every(item):
-    for child in item.childItems():
+    import side_qt
+    for child in side_qt.items(item):
         yield child
         yield from every(child)

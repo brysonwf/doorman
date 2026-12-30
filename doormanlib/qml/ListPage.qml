@@ -78,7 +78,12 @@ Kirigami.ScrollablePage {
                 number = root.backend.number
             }
         }
-        PointHandler { onActiveChanged: root.backend.touched(active) }
+        Item {                                             // above the lines: below them it does not hear of a finger that a line took
+            parent: list
+            anchors.fill: parent
+            z: 1
+            PointHandler { onActiveChanged: root.backend.touched(active) }
+        }
 
         delegate: Controls.ItemDelegate {
             id: line
@@ -92,6 +97,7 @@ Kirigami.ScrollablePage {
                 const number = model.number, fresh = model.new
                 if (fresh)
                     search.clear()
+                search.focus = false                       // found: the keyboard goes
                 root.chosen(number, fresh)
             }
             contentItem: RowLayout {

@@ -72,7 +72,12 @@ Kirigami.ApplicationWindow {
         toList()
         list.find()
     }
-    onOverChanged: contact.leave(over)
+    onOverChanged: {
+        contact.leave(over)
+        if (over !== "")
+            talk.rest()
+    }
+    onTalkingChanged: talk.rest()
 
     // ---- which pages stand there ----
     function wanted() {
