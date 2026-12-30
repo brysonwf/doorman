@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""doorman-window: reading calls.log into chat items, and (with GTK 4 + libadwaita + xvfb-run) drawing the window.
+"""doorman-window: reading calls.log into chat items, and (with PySide6 and Kirigami) using the window.
 Run: python3 test/test_window.py"""
-import os, shutil, subprocess, sys, tempfile, unittest, unittest.mock
+import importlib.util, os, shutil, subprocess, sys, tempfile, unittest, unittest.mock
 from datetime import datetime, timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 from doormanlib import contacts, history, mms, talkback
+from window_kit import screen
+KDE = importlib.util.find_spec("PySide6") is not None
 
 
 class HistoryTest(unittest.TestCase):
@@ -142,8 +144,7 @@ class PictureMessageTest(unittest.TestCase):
         self.assertEqual((told, [c.args[1:4] for c in bus.call.call_args_list]), ([1], [("/m/1", mms.MESSAGE, "Delete")]))
 
 
-@unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run, GTK 4 and libadwaita")
-class GtkPartsTest(unittest.TestCase):
+class PartsTest(unittest.TestCase):
     def test_one_setting_changes_the_rest_stays(self):
         from doormanlib import config
         path = os.path.join(tempfile.mkdtemp(), "doorman.conf")
@@ -164,51 +165,48 @@ class GtkPartsTest(unittest.TestCase):
                          ["+15555550142", "+445555550142", "127"])
 
 
+@unittest.skipUnless(KDE, "needs PySide6")
 class LayoutTest(unittest.TestCase):
     def test_which_monitor_gets_what(self):
         from types import SimpleNamespace as Some
         from doormanlib import layout
 
         def monitor(name, width, height, x=0):
-            return Some(get_connector=lambda: name, get_geometry=lambda: Some(x=x, y=0, width=width, height=height))
+            room = Some(x=lambda: x, y=lambda: 0, width=lambda: width, height=lambda: height)
+            return Some(name=lambda: name, geometry=lambda: room)
         one, two = (508, 714), (1016, 714)
         for m, size in ((monitor("DSI-1", 508, 714), one), (monitor("DP-1", 3840, 2160), two), (monitor("DP-1", 1920, 1080), two),
                         (monitor("DP-1", 800, 600), one)):
-            self.assertEqual((layout.wide(m), layout.Layout.size(None, m)), (size == two, size), m.get_geometry())
+            self.assertEqual((layout.wide(m), layout.size(m)), (size == two, size))
 
         for places, spans in (((("DSI-2", 507), ("DSI-1", 0)), True), ((("DSI-1", 0),), False), ((("DSI-1", 6000), ("DSI-2", 7000)), False),
                               ((("DSI-1", 0), ("DSI-2", 507), ("DP-1", 1014)), False)):
             shown = [monitor(name, 507, 714, x) for name, x in places]
-            self.assertEqual(layout.both(Some(get_monitors=lambda shown=shown: shown)), spans, places)
+            with unittest.mock.patch.object(layout, "QGuiApplication", Some(screens=lambda shown=shown: shown)):
+                self.assertEqual(layout.both(), spans, places)
 
 
-@unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run, GTK 4 and libadwaita")
+@unittest.skipUnless(KDE, "needs PySide6 and Kirigami")
 class WindowTest(unittest.TestCase):
-    def test_window_draws_live_and_idle(self):
-        for mode, *more in (["live"], ["idle"], ["settings"], ["contact"], ["idle", "--show", "contacts"], ["idle", "--show", "keypad"]):
-            png = os.path.join(tempfile.mkdtemp(), f"{mode}.png")
-            env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-            subprocess.run(["sh", os.path.join(HERE, "..", "tools", "window-demo.sh"), png, mode, *more], env=env,
-                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
-            self.assertGreater(os.path.getsize(png), 10000)
+    def use(self, kind, *what):
+        return subprocess.run(["dbus-run-session", "--", sys.executable, os.path.join(HERE, what[0]), *what[1:]], env=screen(kind),
+                              capture_output=True, text=True, timeout=120)
 
     def test_using_it(self):
-        env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-        for screen in "1280x1024x24", "508x714x24":                   # a monitor: both pages. A phone's screen: one at a time
-            with self.subTest(screen):
-                self.use(env, "xvfb-run", "-a", "-s", f"-screen 0 {screen}")
+        for kind in "monitor", "phone":                                # a monitor: both pages. A phone's screen: one at a time
+            with self.subTest(kind):
+                done = self.use(kind, "use_window.py", kind)
+                self.assertIn("all good", done.stdout, done.stdout + done.stderr)
+                self.assertEqual([line for line in done.stderr.splitlines() if ".qml" in line], [])
 
-    @unittest.skipUnless(os.environ.get("WAYLAND_DISPLAY"), "needs a Wayland display (WSL has one)")
-    def test_using_it_without_x11(self):
-        there = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), os.environ["WAYLAND_DISPLAY"])
-        env = {k: v for k, v in os.environ.items() if k != "DISPLAY"}
-        self.use(env | {"WAYLAND_DISPLAY": there, "GDK_BACKEND": "wayland"})
-
-    def use(self, env, *display):
-        env |= {"XDG_RUNTIME_DIR": tempfile.mkdtemp(), "ADW_DISABLE_PORTAL": "1", "GDK_DEBUG": "no-portals"}
-        done = subprocess.run([*display, "dbus-run-session", "--", "python3",
-                               os.path.join(HERE, "use_window.py")], env=env, capture_output=True, text=True, timeout=90)
-        self.assertIn("all good", done.stdout, done.stdout + done.stderr)
+    def test_a_picture_of_it(self):
+        d = tempfile.mkdtemp()
+        with open(f"{d}/doorman.conf", "w") as f:
+            f.write(f"[doorman]\nmessages = {d}\n")
+        for more in [], ["--settings"], ["--show", "contacts"], ["--show", "keypad"]:
+            self.use("phone", "../doorman-window", "--config", f"{d}/doorman.conf", "--screenshot", f"{d}/a.png", *more)
+            self.assertGreater(os.path.getsize(f"{d}/a.png"), 5000, more)
+            os.remove(f"{d}/a.png")
 
     def test_the_window_moves_to_the_screen_in_use(self):
         d = tempfile.mkdtemp()
@@ -217,9 +215,8 @@ class WindowTest(unittest.TestCase):
             f.write(f"[doorman]\nmessages = {d}\n")
         with open(os.path.join(HERE, "two-screens.sh")) as f:
             script = f.read()
-        env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")} | {"XDG_RUNTIME_DIR": d}
         out = subprocess.run(["dbus-run-session", "sh", "-c", script, "sh", os.path.join(HERE, "..", "doorman-window"), conf],
-                             env=env, capture_output=True, text=True, timeout=60).stdout.split()
+                             env=screen("phone"), capture_output=True, text=True, timeout=60).stdout.split()
         said = [w for w in out if w.split(":")[0] in ("first", "second", "again")]
         self.assertEqual(said, ["first:gone", "second:there", "again:joined"])
         self.assertEqual([w for w in out if w.startswith("ready")], ["ready:waits", "ready:left-it", "ready:took-over"])

@@ -12,8 +12,10 @@ from . import backend, layout, single, state, trayicon, visit
 APP = "app.doorman.Window"
 WANDER = 19              # points, 3 mm on a phone: a finger that moves less than this is a tap. Qt's 10 are 1.7 mm
 
-# KDE's own parts ask for their translator, which only a C++ program can hand over: their few words stay English
-WORDS = "(function(domain, context, text, ...values) { return text.replace(/%(\\d)/g, (all, n) => values[n - 1] ?? all) })"
+# KDE's own parts (Cut, Copy, Paste over a text field) ask for their translator, which only a C++ program can hand over: they stay English.
+# How many words of each one's arguments come before the text
+TRANSLATORS = {"i18n": 0, "i18nc": 1, "i18nd": 1, "i18ndc": 2}
+ENGLISH = "(function(before) { return (...a) => a[before].replace(/%(\\d)/g, (all, n) => a[before + Number(n)] ?? all) })"
 
 
 def program():
@@ -39,7 +41,9 @@ class Window(QObject):
         self.engine = QQmlApplicationEngine(self)
         width, height = layout.size(layout.expected())       # known before the pages are made: one or two of them
         self.engine.setInitialProperties({"backend": self.backend, "width": width, "height": height})
-        self.engine.globalObject().setProperty("i18ndc", self.engine.evaluate(WORDS))
+        english = self.engine.evaluate(ENGLISH)
+        for name, before in TRANSLATORS.items():
+            self.engine.globalObject().setProperty(name, english.call([before]))
         self.backend.look()
         self.engine.load(QUrl.fromLocalFile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "qml", "Main.qml")))
         if not self.engine.rootObjects():
@@ -144,7 +148,7 @@ def run(messages, conf, words, screenshot=None):
     alone = single.Single(APP, window.asked, app.quit)
     if not alone.alone:                                      # another one was quicker
         single.ask(APP, "ask", " ".join(words), token)
-        return 0
+        os._exit(0)
     tray = None if screenshot else trayicon.start(app, window, messages, conf)
     window.asked(words, token)
     if screenshot:

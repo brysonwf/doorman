@@ -1,204 +1,173 @@
 #!/usr/bin/env python3
-"""test_window.py: uses the real window as its owner does (needs a display). use_window.py -> "all good"."""
-import importlib.machinery, importlib.util, json, os, sys, tempfile, time
-HERE = os.path.dirname(os.path.abspath(__file__))
-loader = importlib.machinery.SourceFileLoader("window", os.path.join(HERE, "..", "doorman-window"))
-window = importlib.util.module_from_spec(importlib.util.spec_from_loader("window", loader))
-loader.exec_module(window)
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
-
-home = tempfile.mkdtemp()
-conf, log = os.path.join(home, "doorman.conf"), os.path.join(home, "texts.log")
-with open(conf, "w") as f:
-    f.write(f"[doorman]\nmessages = {home}\n")
-with open(log, "w") as f:
-    for i in range(60):
-        f.write(f"2026-12-17 08:{i:02d}:00\tin\t+15555550142\tMessage {i}, long enough to need a second line in the bubble\n")
-    f.write("2026-12-16 08:00:00\tin\t+15555550111\tcall me on 555 555 0123\n")
-with open(os.path.join(home, "contacts.json"), "w") as f:
-    json.dump({"(555) 555-0142": {"name": "Zoe"}, "(555) 555-0177": {"name": "Adam"}}, f)
+"""test_window.py: uses the real window as its owner does. use_window.py phone|monitor -> "all good"."""
+import json, os, sys, tempfile, time
+from window_kit import Hand, finish
+import sample
+KIND = sys.argv[1]
+TWO = KIND == "monitor"
+ZOE, ADAM = "(555) 555-0142", "(555) 555-0177"
+OLD = [(3000 - i, "in", sample.plain(ZOE), f"Message {i}, long enough to need a second line in the bubble") for i in range(60)] \
+    + [(4400, "in", "+15555550111", "call me on 555 555 0123")]
 
 
-def wait(seconds=0.8):
-    until = time.time() + seconds
-    while time.time() < until:
-        GLib.MainContext.default().iteration(False)
-        time.sleep(.002)
+def at_the_newest(hand):
+    chat = next(v for v in hand.under("QQuickListView") if v.property("held") is not None)
+    assert chat.property("contentHeight") > chat.height() * 2, "the conversation should be long"
+    return abs(chat.property("originY") + chat.property("contentHeight") - chat.height() - chat.property("contentY")) < 2
 
 
-def at_bottom(win):
-    adj = win.scroll.get_vadjustment()
-    assert adj.get_upper() > adj.get_page_size() * 2, "the conversation should be long"
-    return adj.get_value() + adj.get_page_size() >= adj.get_upper() - 2
+def first_look(hand, size):
+    view = hand.view
+    assert (view.width(), view.height()) == size, (view.width(), view.height())
+    assert view.property("both") is TWO, "one page at a time on a phone's screen, both on a monitor"
+    assert hand.names() == ["Zoe", "(555) 555-0111", "Adam"], hand.names()
+    assert not (view.activeFocusItem() and view.activeFocusItem().inherits("QQuickTextInput")), "the phone's keyboard would come up"
+    marked = [i.property("text") for i in hand.under("QQuickItemDelegate") if i.property("highlighted")]
+    assert marked == (["Zoe"] if TWO else []), marked
+    lines = [i.height() for i in hand.under("QQuickItemDelegate")]
+    assert min(lines) >= 42, f"lines only {min(lines)} high"
 
 
-def buttons(widget):
-    """The window buttons in it that can be seen."""
-    found = [widget] if isinstance(widget, Gtk.WindowControls) and widget.get_mapped() and not widget.get_empty() else []
-    child = widget.get_first_child()
-    while child:
-        found += buttons(child)
-        child = child.get_next_sibling()
-    return found
+def the_list(hand):
+    hand.tap("Recent")
+    assert hand.names() == ["Adam", "Zoe", "(555) 555-0111"], hand.names()
+    with open(hand.backend.conf) as f:
+        assert "sort = name" in f.read()
+    hand.tap("Name")
+    hand.tap(hand.field("search"), after=.2)
+    hand.write("boat")
+    assert hand.names() == [], hand.names()
+    hand.view.home()
+    hand.field("search").setProperty("text", "5555550199")
+    assert [(r["name"], r["new"]) for r in hand.backend.rows.lines] == [("(555) 555-0199", True)]
+    hand.enter()
+    hand.wait()
+    assert hand.backend.number == "(555) 555-0199" and hand.field("search").property("text") == "", "Enter opens the new number"
+    assert hand.view.activeFocusItem().objectName() == "message", "ready to write"
+    assert hand.backend.people.entry("(555) 555-0199") == {"auto": True}
 
 
-def names(win):
-    rows, i = [], 0
-    while (row := win.side.talks.get_row_at_index(i)):
-        rows.append(win.people.name(row.number))
-        i += 1
-    return rows
+def the_conversation(hand):
+    hand.view.toList()
+    hand.wait()
+    hand.tap("Zoe")
+    assert hand.backend.number == ZOE and hand.in_sight(hand.get("Zoe", "QQuickToolButton" if TWO else "QQuickAbstractButton"))
+    assert at_the_newest(hand), "it opens at the newest message"
+    hand.tap(ZOE)
+    hand.tap(ZOE)
+    assert [a for a in hand.modem.asked if a[0] == "dial"] == [("dial", "+15555550142")] or len(hand.modem.asked) == 2, hand.modem.asked
 
 
-def during_a_call(win, two):
-    """The caller is on top of the list, their words beside it."""
-    now = {"calls": [{"number": "+15555550177", "line": "modem", "stage": "recording", "since": time.time(), "heard": "Hello there"}]}
-    win.side.order.set_selected(0)
-    with open(window.history.STATUS, "w") as f:
-        json.dump(now, f)
-    wait(1.5)
-    assert win.number == "(555) 555-0177" and win.split.get_show_content(), win.number
-    assert not win.strip.call.get_sensitive(), "on the phone already"
-    if two:
-        row = win.side.talks.get_selected_row()
-        assert row.number == win.number and row.get_index() == 0, row.number
-        win.set_default_size(*window.layout.PANEL)              # made narrow by hand: the one-screen app
-        wait(1.5)
-        assert win.split.get_collapsed() and not win.side.talks.get_selected_row(), win.get_width()
-    os.remove(window.history.STATUS)
-    wait()
+def the_contact(hand):
+    hand.view.openContact()
+    hand.wait()
+    assert "Contact" in hand.texts() and ("Adam" in hand.texts()) is TWO, "it stands beside the list, never over it"
+    name = next(i for i in hand.under("QQuickTextInput") if i.property("text") == "Zoe")
+    name.setProperty("text", "Zoe Sample")
+    hand.wait(.2)
+    if TWO:
+        hand.tap("Close")
+    else:
+        hand.press(21, 27)                                      # the arrow back
+        hand.wait(1)
+    assert hand.view.property("over") == "" and hand.backend.name == "Zoe Sample", "what was typed is kept"
+    hand.view.openContact()
+    hand.wait()
+    hand.backend.block(ZOE, True)
+    hand.view.home()
+    hand.wait()
+    assert hand.backend.people.blocked(ZOE) and hand.backend.name == "Zoe Sample", "blocking stays when the page is left"
+    hand.backend.block(ZOE, False)
 
 
-def squeezed(win, size):
-    """KWin limits a new window by the screen used last. That was the phone's own: it opens again as big as the monitor allows."""
-    win.close()
-    wait()
-    win.layout.as_new()
-    win.set_default_size(*window.layout.PANEL)
-    win.present()
-    wait(1.2)
-    assert win.get_visible() and 0 <= size[0] - win.get_width() <= 10, f"opened squeezed and stayed so: {win.get_width()}"
-    wait(1)
-    win.set_default_size(*window.layout.PANEL)                  # but its owner may make it narrow
-    wait()
-    assert win.get_width() <= window.layout.PANEL[0], win.get_width()
-    win.set_default_size(*size)
-    wait()
+def the_settings(hand):
+    hand.tap("Settings") if TWO else (hand.view.toList(), hand.wait(), hand.tap("Settings"))
+    assert "Screen calls" in hand.texts(), hand.texts()
+    asked = []
+    hand.backend.settings.options.notify = asked.append
+    hand.tap("Show notifications")
+    assert asked == [False] and not hand.backend.settings.notes, asked
+    hand.view.home()
+    hand.wait()
+    assert "Screen calls" not in hand.texts()
 
 
-def use(app):
-    win = window.Window(app, home, conf)
-    wait(.5)                                                    # made ready in the background, shown later
-    win.present()
-    win.split.set_show_content(True)
-    wait(2)
-    assert at_bottom(win), "opens at the newest message"
-    win.scroll.get_vadjustment().set_value(100)
-    win.chat.append(window.chatview.label("later", "note"))
-    wait()
-    assert win.scroll.get_vadjustment().get_value() == 100, "the owner scrolled up: it stays there"
-    win.close()
-    wait()
-    assert not win.get_visible()
-    with open(log, "a") as f:
-        f.write("2026-12-17 09:30:00\tin\t+15555550142\tThe newest\n")
-    win.refresh()
-    win.present()
-    wait()
-    assert at_bottom(win), "opened again: at the newest message"
+def the_calls(hand):
+    """Doorman's caller is on top of the list, their words beside it."""
+    hand.view.openSettings()
+    with open(hand.status, "w") as f:
+        json.dump({"calls": [{"number": "+15555550177", "line": "modem", "stage": "recording", "since": time.time(), "heard": "Hello there"}]}, f)
+    hand.wait(1.3)
+    assert hand.backend.number == ADAM and hand.view.property("over") == "", "a call comes before everything"
+    assert "Hello there" in hand.texts() and hand.names()[0] == "Adam", hand.texts()
+    hand.tap("Pick up")
+    from doormanlib import state
+    assert state.picking_up() and hand.get("Picking up...")
+    os.remove(state.TAKE)
+    with open(hand.status, "w") as f:
+        json.dump({"calls": []}, f)
+    hand.wait(1)
+    hand.modem.call(3, ADAM)
+    hand.wait(.4)
+    hand.tap("Answer")
+    hand.tap("Mute")
+    assert hand.backend.phone.muted and ("answer", "/call") in hand.modem.asked
+    hand.tap("Keypad")
+    hand.tap("5")
+    assert ("key", "/call", "5") in hand.modem.asked, hand.modem.asked
+    hand.modem.call(5, ZOE, "/two")
+    hand.wait(.4)
+    assert any("on hold" in t for t in hand.texts()), hand.texts()
+    hand.backend.call.hangUpOther()
+    hand.wait(1)                                                # the keypad goes with its call
+    hand.backend.call.hangUp()
+    hand.wait(.6)
+    assert not hand.modem.phone.calls and not hand.backend.call.mine
 
-    assert names(win) == ["Zoe", "(555) 555-0111", "Adam"], names(win)
-    win.side.order.set_selected(1)
-    assert names(win) == ["Adam", "Zoe", "(555) 555-0111"], names(win)
-    assert window.config.load_config(conf)["sort"] == "name"
 
-    win.side.search.set_text("5555550123")                      # somebody's message has it too: that is not who is meant
-    win.side.search.emit("activate")
-    wait()
-    assert win.number == "(555) 555-0123" and win.split.get_show_content(), win.number
-    assert "(555) 555-0123" in win.people.people and win.side.search.get_text() == "" and win.strip.call.get_visible()
-
-    assert win.strip.who.get_text() == "Add name" and win.strip.number.get_label() == win.number     # the number once
-    assert not win.strip.more.get_visible(), "nothing known, no empty line"
-    win.strip.name.emit("clicked")
-    wait()
-    card = win.inner.get_visible_page().card
-    card.rows["name"].set_text("Marina")
-    card.rows["email"].set_text("dock@example.com")
-    win.inner.pop()
-    wait()
-    assert win.strip.who.get_text() == "Marina", win.strip.who.get_text()
-    assert win.strip.email.get_text() == "dock@example.com" and win.strip.more.get_visible() and not win.strip.address.get_visible()
-    called = []
-    win.phone.dial = called.append
-    win.strip.call.emit("clicked")                              # the number is the call button
-    assert called == ["+15555550123"], called
-    with open(os.path.join(home, "contacts.json")) as f:
-        assert json.load(f)["(555) 555-0123"] == {"name": "Marina", "email": "dock@example.com"}
-
-    win.settings()
-    wait()
-    assert len(app.get_windows()) == 1 and (win.nav if win.split.get_collapsed() else win.inner).get_visible_page().get_title() == "Settings"
-    win.open("(555) 555-0142")
-    wait()
-    assert win.nav.get_visible_page().get_tag() == "home" and at_bottom(win)
-
-    assert buttons(win), "a close button: this is a monitor"
-    assert win.activate_action("window.close", None)            # what Ctrl+W does
-    wait()
-    assert not win.get_visible()
-    win.maximize()                                              # and it was maximized: the next opening is the phone's size again
-    win.come_up()
-    wait()
-    size = win.layout.size(window.layout.expected(win.get_display()))
-    two = size[0] >= 2 * window.layout.PANEL[0]                 # on a monitor both screens, contacts left
-    assert tuple(win.get_default_size()) == size, win.get_default_size()
-    assert 0 <= size[0] - win.get_width() <= 10, win.get_width()     # without a compositor X11 draws a frame of 5
-    assert win.split.get_collapsed() is not two, "one page at a time on a phone's screen, both on a monitor"
-    row = win.side.talks.get_selected_row()
-    assert (row and row.number) == (win.number if two else None), row
-    assert win.get_visible() and at_bottom(win)
-    assert not isinstance(win.get_focus(), Gtk.Editable), "no cursor in a text field: the phone's keyboard would come up"
-    squeezed(win, size)
-    win.entry.grab_focus()
-    typing = win.get_focus()
-    win.come_up()                                               # a call, while the owner types
-    wait()
-    assert typing and win.get_focus() is typing, win.get_focus()
-
-    during_a_call(win, two)
-
-    from doormanlib import visit                                # a call opens it: it leaves after the call, unless it was used
+def closing_and_visits(hand):
+    from doormanlib import visit
     visit.LINGER = 600
-    win.close()
+    win = hand.win
+    win.view.close()
+    hand.wait()
+    assert not win.view.isVisible(), "closing hides it, the program stays"
     for used in (False, True):
-        win.come_up()
-        win.state.calling = True
-        win.visit.begin(False)
-        wait(1)
-        assert win.get_visible() and win.visit.on, "it must stay during the call"
+        hand.backend.state.calling = False
+        win.asked(["call:now"])
+        win.visit.calling = lambda: True
+        hand.wait(1)
+        assert win.view.isVisible() and win.visit.on, "it must stay during the call"
         if used:
-            win.visit.stay()                                    # what a touch or a key does
-        win.state.calling = False
+            hand.key(0, "x")                                    # it is its owner's now
+        win.visit.calling = lambda: False
         win.visit.over()
-        wait(1)
-        assert win.get_visible() is used, "it must leave after the call, unless it was used"
-    win.visit.begin(True)
-    wait(1)
-    assert win.get_visible(), "a window that was open stays open"
-    print("all good", flush=True)
-    os._exit(0)
+        hand.wait(1)
+        assert win.view.isVisible() is used, "it must leave after the call, unless it was used"
+    win.asked(["call:now"])
+    hand.wait(1)
+    assert win.view.isVisible(), "a window that was open stays open"
 
 
-def begin(app):
-    try:
-        use(app)
-    except BaseException:
-        import traceback
-        traceback.print_exc()
-        os._exit(1)
+def links(hand):
+    hand.win.asked(["tel:+15555550111"])
+    hand.wait()
+    assert hand.backend.number == "(555) 555-0111" and not [a for a in hand.modem.asked if a[1:] == ("+15555550111",)], "a link never calls"
+    hand.win.asked(["dial:+15555550111"])
+    hand.win.asked(["show:keypad"])
+    hand.wait()
+    assert hand.modem.asked[-1] == ("dial", "+15555550111") and hand.view.activeFocusItem().objectName() == "search"
+    hand.win.asked(["show:contacts"])
+    assert hand.backend.order == "name"
 
 
-app = Adw.Application(application_id="app.doorman.Test")
-app.connect("activate", begin)
-app.run([])
+def use(hand):
+    hand.win.asked([])
+    hand.wait(2.3)
+    first_look(hand, (1016, 714) if TWO else (508, 714))
+    for part in the_list, the_conversation, the_contact, the_settings, the_calls, closing_and_visits, links:
+        print(part.__name__, flush=True)
+        part(hand)
+
+
+finish(use, Hand(sample.folder({ZOE: {"name": "Zoe"}, ADAM: {"name": "Adam"}}, OLD, [])))

@@ -99,9 +99,9 @@ Kirigami.ScrollablePage {
         currentIndex: -1
         reuseItems: false
         cacheBuffer: 2000
-        topMargin: Kirigami.Units.largeSpacing
-        bottomMargin: Kirigami.Units.largeSpacing
-        onMovementEnded: held = atYEnd
+        header: Item { height: Kirigami.Units.largeSpacing }        // at the bottom: this list starts there
+        footer: Item { height: Kirigami.Units.largeSpacing }
+        onMovementEnded: held = originY + contentHeight - height - contentY < 2       // atYEnd stays false in a list from the bottom up
         onCountChanged: if (held) Qt.callLater(positionViewAtBeginning)
         onHeightChanged: if (held) positionViewAtBeginning()
 

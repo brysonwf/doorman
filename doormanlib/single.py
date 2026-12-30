@@ -4,7 +4,8 @@ to the first one, which comes to the front. A window left open on another screen
 one takes over."""
 import os, sys, time
 from PySide6.QtCore import ClassInfo, QObject, Slot
-from PySide6.QtDBus import QDBusConnection, QDBusMessage, QDBusServiceWatcher
+from PySide6.QtDBus import QDBusConnection, QDBusServiceWatcher
+from gi.repository import Gio, GLib
 
 INTERFACE = "org.freedesktop.Application"
 NOTE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "doorman-window-screen")
@@ -25,10 +26,14 @@ def runs(name):
 
 
 def ask(name, action, words, token=""):
-    """An action of the one that runs. True if it answered."""
-    message = QDBusMessage.createMethodCall(name, path(name), INTERFACE, "ActivateAction")
-    message.setArguments([action, [words], {"activation-token": token} if token else {}])
-    return QDBusConnection.sessionBus().call(message).type() == QDBusMessage.MessageType.ReplyMessage
+    """An action of the one that runs. True if it answered. With Gio: PySide cannot say "a list of variants", which the standard wants."""
+    about = {"activation-token": GLib.Variant("s", token)} if token else {}
+    try:
+        Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(name, path(name), INTERFACE, "ActivateAction", GLib.Variant("(sava{sv})", (
+            action, [GLib.Variant("s", words)], about)), None, Gio.DBusCallFlags.NO_AUTO_START, 5000, None)
+        return True
+    except GLib.Error:
+        return False
 
 
 def elsewhere():

@@ -4,7 +4,8 @@ import os, subprocess, sys, tempfile, unittest
 from datetime import datetime, timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from doormanlib import contacts, conversation, listing
+from doormanlib import clock, contacts, conversation, history, listing
+os.environ.update(XDG_CONFIG_HOME=tempfile.mkdtemp(), XDG_CONFIG_DIRS="/nowhere")
 
 ANN, BOB, NEW = "(555) 555-0142", "(555) 555-0143", "(555) 555-0199"
 NOON = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
@@ -27,7 +28,7 @@ class Conversation(unittest.TestCase):
 
     def test_a_pause_brings_a_new_time_and_parts_the_run(self):
         cells = conversation.cells([entry("them", "one"), entry("them", "two", 90)], [])
-        self.assertEqual([c[1] for c in cells if c[0] == "label"], ["Today 12:00 PM", "Today 1:30 PM"])
+        self.assertEqual([c[1] for c in cells if c[0] == "label"], ["Today 12:00", "Today 13:30"])
         self.assertEqual([c[3:5] for c in cells if c[0] == "bubble"], [(False, False), (False, False)])
 
     def test_sent_and_not_sent(self):
@@ -42,6 +43,29 @@ class Conversation(unittest.TestCase):
         call = {"number": "+15555550142", "stage": "recording", "heard": "", "since": 0}
         self.assertEqual(self.kinds([], [call]), ["Leaving a message", "bubble"])
         self.assertEqual(self.kinds([entry("you", "hi")], [call])[-2:], ["Leaving a message", "bubble"])       # no "Sent" amid a call
+
+
+    def test_a_key_stays_with_its_thing(self):
+        """So a window can keep what it has drawn: a new one, the same words twice, words that are still growing."""
+        def keys(*a):
+            return [k for k, _cell in conversation.keyed(*a)]
+        before = [entry("you", "ok"), entry("you", "ok", 1)]
+        self.assertEqual(len(set(keys(before, []))), 4)
+        self.assertEqual(keys(before + [entry("them", "yes", 2)], [])[:3], keys(before, [])[:3])
+        calls = [{"number": "+15555550142", "stage": "recording", "heard": heard, "since": 0} for heard in ("", "Hel", "Hello there")]
+        self.assertEqual(keys(before, [calls[1]]), keys(before, [calls[2]]))
+        self.assertNotIn("Sent", str(keys(before, [calls[0]])))
+
+
+class Clock(unittest.TestCase):
+    def test_as_the_desktops_bar_has_it(self):
+        path = os.path.join(os.environ["XDG_CONFIG_HOME"], "kdeglobals")
+        for words, shown in ("[Locale]\nTimeFormat=h:mm ap\n", "2:05 PM"), ("[Locale]\nTimeFormat=HH:mm\n", "14:05"), ("[Other]\n", "14:05"):
+            with open(path, "w") as f:
+                f.write(words)
+            clock.CLOCK.look()
+            self.assertEqual(history.clock(NOON.replace(hour=14, minute=5)), shown)
+        os.remove(path)
 
 
 class Listing(unittest.TestCase):
@@ -60,7 +84,7 @@ class Listing(unittest.TestCase):
         self.assertEqual([r[:3] for r in self.rows(callers=[BOB])][0], (BOB, "Calling now", None))
 
     def test_words(self):
-        self.assertEqual(self.rows()[1][1:], ("You: see you", "12:00 PM", False, "Bob Sample"))
+        self.assertEqual(self.rows()[1][1:], ("You: see you", "12:00", False, "Bob Sample"))
         self.people.block(BOB, True)
         self.assertEqual(self.rows()[1][1], "Blocked")
 
@@ -79,7 +103,7 @@ class Listing(unittest.TestCase):
 class NoToolkit(unittest.TestCase):
     def test_these_load_no_window_toolkit(self):
         code = ("import sys; sys.path.insert(0, sys.argv[1]); from doormanlib import conversation, listing; "
-                "print([m for m in sys.modules if m.startswith('gi.repository.') and m[14:] in ('Gtk', 'Gdk', 'Adw')])")
+                "print([m for m in sys.modules if m.startswith('gi.repository.') and m[14:] in ('Gtk', 'Gdk', 'Adw') or m == 'PySide6'])")
         out = subprocess.run([sys.executable, "-c", code, os.path.join(HERE, "..")], capture_output=True, text=True, check=True).stdout
         self.assertEqual(out.strip(), "[]")
 
