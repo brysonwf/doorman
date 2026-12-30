@@ -10,7 +10,7 @@ from gi.repository import Adw, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 out, home, modem = os.path.abspath(sys.argv[1]), tempfile.mkdtemp(), []
 window.outbox.texts.send = lambda number, text, done: modem.append(done)
-window.STATUS = window.history.STATUS = os.path.join(home, "none.json")
+window.state.STATUS = window.history.STATUS = os.path.join(home, "none.json")
 picture = os.path.join(home, "sunset.png")
 sky = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 640, 400)
 sky.fill(0xe08a4aff)

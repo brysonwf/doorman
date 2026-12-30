@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """SIP line end to end with real calls: baresip (Doorman's SIP phone) registers to an Asterisk PBX, Asterisk places calls.
 Needs, on the same machine (run as root for `asterisk -rx`): asterisk running with a PJSIP endpoint for the account, and
-baresip with the ctrl_tcp, menu, aufile, g711 and account modules. Skipped unless DOORMAN_SIP_ACCOUNT is set, e.g.
+baresip with the ctrl_tcp, menu, aufile, g711 and account modules. `sh test/container/run.sh test_sip` brings all that.
+Skipped unless DOORMAN_SIP_ACCOUNT is set, e.g.
   DOORMAN_SIP_ACCOUNT='<sip:1002@127.0.0.1>;auth_pass=SECRET' DOORMAN_SIP_ENDPOINT=1002 python3 test/test_sip.py"""
 import json, os, subprocess, sys, tempfile, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,7 +29,7 @@ class SipTest(unittest.TestCase):
         self.baresip = subprocess.Popen(["baresip", "-f", t], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(3)
         with open(f"{t}/doorman.conf", "w") as f:
-            f.write(f"[doorman]\nlines = sip\nsip_control = 127.0.0.1:4447\nsip_silence = {t}/silence.wav\n"
+            f.write(f"[doorman]\nlines = sip\nmode = menu\nsip_control = 127.0.0.1:4447\nsip_silence = {t}/silence.wav\n"
                     f"greeting = {t}/greeting.wav\nringing = {t}/ringing.wav\nsorry = {t}/sorry.wav\nbeep = {t}/beep.wav\n"
                     f"answer_seconds = 0.5\nwait_seconds = 3\nring_seconds = 2\nmax_message_seconds = 2\n"
                     f"messages = {t}/msgs\nring = sleep 30\nnotify = true\n")

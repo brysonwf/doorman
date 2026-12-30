@@ -1,7 +1,6 @@
 """The bar for a call that is yours: answer, mute, keypad, hang up. (While Doorman has the caller: its Pick up button.)"""
 from gi.repository import Gtk
-from . import conversation, history
-from .phone import ACTIVE, RINGING_IN, WAITING, WORDS
+from . import ownerscall
 
 KEYS = "123456789*0#"
 
@@ -53,31 +52,26 @@ class CallBar(Gtk.Revealer):
 
     def update(self, held):
         """held: Doorman has a caller. Returns the number of the call shown here, or None."""
-        path, call = self.phone.current()
-        if call and held and not call["outgoing"]:
-            path, call = None, None
-        self.path = path
+        call = ownerscall.view(self.phone, self.name, held)
+        self.path = call and call["path"]
         self.set_reveal_child(bool(call))
         self.set_can_target(bool(call))                    # a tap on the bar while it slides away would swallow the next one
         if not call:
             self.sounding = None
             return None
-        on, ringing = call["state"] == ACTIVE, call["state"] == RINGING_IN
-        if on and self.sounding != path:
-            self.sounding = path
+        if call["on"] and self.sounding != self.path:
+            self.sounding = self.path
             self.phone.audio(True)
-        number = history.pretty(call["number"])
-        self.words.set_text(f"{self.name(number)} · " + (conversation.since_text(call["since"]) if on else WORDS.get(call["state"], "")))
-        self.answer.set_visible(ringing)
-        self.mute.set_visible(on)
-        self.loud.set_visible(on)
+        self.words.set_text(call["words"])
+        self.answer.set_visible(call["ringing"])
+        for button in (self.mute, self.loud, self.keys):
+            button.set_visible(call["on"])
         self.loud.set_active(self.phone.loud)
-        self.keys.set_visible(on)
         self.mute.set_active(self.phone.muted)
-        self.second_path, other = self.phone.other(path)
-        self.second.set_visible(bool(other) and on)
-        if other:
-            waits = other["state"] in (RINGING_IN, WAITING)
-            self.second_words.set_text(self.name(history.pretty(other["number"])) + (" calls you" if waits else " · on hold"))
-            self.swap.set_label("Hold and answer" if waits else "Switch")
-        return number
+        second = call["second"]
+        self.second_path = second and second["path"]
+        self.second.set_visible(bool(second))
+        if second:
+            self.second_words.set_text(second["words"])
+            self.swap.set_label(second["swap"])
+        return call["number"]

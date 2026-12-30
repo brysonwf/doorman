@@ -54,7 +54,7 @@ def during_a_call(win, two):
     """The caller is on top of the list, their words beside it."""
     now = {"calls": [{"number": "+15555550177", "line": "modem", "stage": "recording", "since": time.time(), "heard": "Hello there"}]}
     win.side.order.set_selected(0)
-    with open(window.STATUS, "w") as f:
+    with open(window.history.STATUS, "w") as f:
         json.dump(now, f)
     wait(1.5)
     assert win.number == "(555) 555-0177" and win.split.get_show_content(), win.number
@@ -65,7 +65,7 @@ def during_a_call(win, two):
         win.set_default_size(*window.layout.PANEL)              # made narrow by hand: the one-screen app
         wait(1.5)
         assert win.split.get_collapsed() and not win.side.talks.get_selected_row(), win.get_width()
-    os.remove(window.STATUS)
+    os.remove(window.history.STATUS)
     wait()
 
 
@@ -173,13 +173,13 @@ def use(app):
     win.close()
     for used in (False, True):
         win.come_up()
-        win.calling = True
+        win.state.calling = True
         win.visit.begin(False)
         wait(1)
         assert win.get_visible() and win.visit.on, "it must stay during the call"
         if used:
             win.visit.stay()                                    # what a touch or a key does
-        win.calling = False
+        win.state.calling = False
         win.visit.over()
         wait(1)
         assert win.get_visible() is used, "it must leave after the call, unless it was used"

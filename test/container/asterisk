@@ -1,0 +1,9 @@
+#!/usr/bin/python3
+"""asterisk -rx "COMMAND": asks the exchange beside this container (pbx/serve.sh), for test/test_sip.py."""
+import socket
+import sys
+
+with socket.create_connection(("127.0.0.1", 5999), 10) as s:
+    s.sendall(sys.argv[2].encode() + b"\n")
+    while data := s.recv(65536):
+        sys.stdout.write(data.decode(errors="replace"))

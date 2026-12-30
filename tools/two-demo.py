@@ -16,7 +16,7 @@ TALK = (("in", "0177", "Your package is at the front desk"), ("in", "0160", "See
         ("out", "0123", "Yes, three works"), ("in", "0123", "Great, see you at the dock"))
 home = tempfile.mkdtemp()
 window.outbox.texts.send = lambda number, text, done: GLib.timeout_add(800, lambda: done(None))
-window.STATUS = window.history.STATUS = os.path.join(home, "none.json")
+window.state.STATUS = window.history.STATUS = os.path.join(home, "none.json")
 with open(os.path.join(home, "doorman.conf"), "w") as f:
     f.write(f"[doorman]\nmessages = {home}\n")
 with open(os.path.join(home, "contacts.json"), "w") as f:
