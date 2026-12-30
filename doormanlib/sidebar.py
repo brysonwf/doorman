@@ -1,17 +1,9 @@
 """The list side of Doorman's window: everybody, by the newest call or text or by name. Whoever calls or texts becomes a contact
 by itself, so contacts are only another order of the same list. The search box also takes a new number: Enter makes it a
 contact and opens its conversation, to write or to call: no keypad, no New message button."""
-import re
 from gi.repository import Adw, GLib, Gtk, Pango
-from . import contacts, fingers, history, texts
-
-ORDERS = ("recent", "name")
-
-
-def typed_number(text):
-    """The number in the search box as the conversations have it, or None: it is a name, or too short to write to."""
-    digits = re.sub(r"\D", "", text)
-    return history.pretty(texts.dialable(text)) if len(digits) >= 3 and re.fullmatch(r"[\d\s()+.-]+", text) else None
+from . import fingers, listing
+from .listing import ORDERS, typed_number
 
 
 def line(text, *classes, **more):
@@ -98,41 +90,13 @@ class Sidebar(Gtk.Box):
         row.number, row.new = number, new
         return row
 
-    def everyone(self, talks):
-        """[(number, its calls and texts)]: the conversations, and the contacts that have none yet, in the chosen order."""
-        having = dict(talks)
-        rows = [*talks, *((n, []) for n in self.people.listed() if n not in having and n != self.people.me)]
-        if ORDERS[self.order.get_selected()] == "name":
-            rows.sort(key=lambda r: (self.people.name(r[0]) == r[0], self.people.name(r[0]).lower()))
-        else:                                            # who is calling now is the newest
-            rows.sort(key=lambda r: r[0] not in self.callers)
-        return rows
-
     def fill(self, talks, number=None, callers=None):
         """number: whose conversation is open. callers: on the phone now. Left out: as before."""
         other = number and number != self.number
         self.last, self.number, self.callers = talks, number or self.number, self.callers if callers is None else callers
         if self.touched.later(lambda: self.fill(self.last)):
             return
-        wanted = self.search.get_text().strip().lower()
-        typed = typed_number(wanted)
-        digits = re.sub(r"\D", "", wanted) if typed else None
-        shown, rows = [], self.everyone(talks)
-        if typed and typed not in dict(rows):
-            shown.append((typed, "New message", None, True, None))
-        for number, entries in rows:
-            said = " ".join(text for e in entries for _side, text in e["items"])
-            if wanted and wanted not in f"{self.people.name(number)} {number} {said}".lower() and number != typed \
-                    and not (digits and digits in re.sub(r"\D", "", number)):
-                continue
-            second, side = number if self.people.named(number) else "Added automatically", None
-            if entries:
-                when = entries[-1]["when"]
-                day = history.day_label(when)
-                second, side = contacts.last_line(entries[-1]), history.clock(when) if day == "Today" else day
-            if number in self.callers:
-                second, side = "Calling now", None
-            shown.append((number, "Blocked" if self.people.blocked(number) else second, side, False, self.people.name(number)))
+        shown = listing.rows(self.people, talks, self.search.get_text(), ORDERS[self.order.get_selected()], self.callers)
         self.show_rows(shown)
         self.mark(other)
 

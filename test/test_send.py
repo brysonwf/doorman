@@ -5,7 +5,7 @@ import os, shutil, subprocess, sys, tempfile, unittest
 from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from doormanlib import chatview, history, outbox
+from doormanlib import conversation, history, outbox
 
 HER = "(555) 555-0142"
 
@@ -71,7 +71,7 @@ class OutboxTest(unittest.TestCase):
 class CellsTest(unittest.TestCase):
     def shapes(self, *entries):
         entries = [{"when": datetime(2026, 12, 17, *t), "kind": "text", "items": [(s, x)], **more} for t, s, x, more in entries]
-        return [c[3:5] if c[0] in ("bubble", "picture") else c[1] if c[0] == "label" else c[0] for c in chatview.cells(entries, [])]
+        return [c[3:5] if c[0] in ("bubble", "picture") else c[1] if c[0] == "label" else c[0] for c in conversation.cells(entries, [])]
 
     def test_groups_and_stamps(self):
         got = self.shapes(((8, 0), "them", "a", {}), ((8, 1), "them", "file:///x.png", {}), ((8, 2), "them", "c", {}), ((8, 3), "you", "d", {}),

@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
-from doormanlib import callbar, chatview, closebutton, config, contacts, fingers, history, layout, onescreen, outbox, person, phone
+from doormanlib import callbar, chatview, closebutton, config, contacts, conversation, fingers, history, layout, onescreen, outbox, person, phone
 from doormanlib import settings, sidebar, splash, strip, texts, trayicon, visit
 from doormanlib.compose import Composer
 from doormanlib.status import STATUS
@@ -144,7 +144,7 @@ class Window(Composer, Adw.ApplicationWindow):
             c = current[-1]
             said = history.pretty(c["number"]) == self.number and " · type, and Doorman says it" or ""
             self.stage.set_text(f"{self.people.name(history.pretty(c['number']))} · "
-                                f"{history.STAGES.get(c['stage'], c['stage'])} · {chatview.since_text(c['since'])}{said}")
+                                f"{history.STAGES.get(c['stage'], c['stage'])} · {conversation.since_text(c['since'])}{said}")
         if stamp != self.seen:
             self.seen = stamp
             waiting = self.outbox.entries()               # first: what it writes down is in the past then
@@ -182,7 +182,7 @@ class Window(Composer, Adw.ApplicationWindow):
 
     def talk(self, current):
         """The conversation. Drawn again only if something changed in it."""
-        drawn = chatview.cells(dict(self.talks).get(self.number, []), [c for c in current if history.pretty(c["number"]) == self.number],
+        drawn = conversation.cells(dict(self.talks).get(self.number, []), [c for c in current if history.pretty(c["number"]) == self.number],
                                Adw.StyleManager.get_default().get_dark())
         if chatview.fill(self.chat, drawn, self.outbox.again):
             self.scroll.went_on()

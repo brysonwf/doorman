@@ -1,12 +1,9 @@
 """The conversation in doorman-window, in the manner of a phone's messages: theirs grey on the left, yours blue on the
 right, a run of bubbles with one tail, the time in the middle after a pause, small grey notes between."""
-import time
-from datetime import timedelta
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
-from . import history, talkback
 
 CSS = b"""
 .bubble { padding: 7px 13px; border-radius: 18px; background: #e9e9eb; color: black; font-family: Inter, sans-serif; }
@@ -57,7 +54,6 @@ spinbutton > button { min-width: 42px; min-height: 42px; }
 .send:active image, .plus:active image { opacity: 0.6; }
 .send:disabled image { background: alpha(@window_fg_color, 0.1); color: alpha(@window_fg_color, 0.4); }
 """
-PAUSE = timedelta(hours=1)                               # a new time stamp after this long
 
 
 def load_css():
@@ -115,34 +111,6 @@ def marked(widget, side, marks, dark):
     sign.set_margin_top(-17)
     over.add_overlay(sign)
     return over
-
-
-def cells(calls, current, dark=False):
-    """One conversation as the things to draw, the newest last: its past calls and texts, then the call happening now."""
-    out = [] if calls or current else [("label", "No messages yet", "note")]
-    rows = [(c["when"], side, text, tuple(c.get("marks") or ()), c) for c in calls for side, text in c["items"]]
-
-    def together(a, b):                                  # one group: the same person, and no time stamp between
-        return a[1] == b[1] != "note" and b[0] - a[0] <= PAUSE and a[0].date() == b[0].date()
-    for i, row in enumerate(rows):
-        when, side, text, marks, entry = row
-        if not i or when - rows[i - 1][0] > PAUSE or when.date() != rows[i - 1][0].date():
-            out.append(("label", f"{history.day_label(when)} {history.clock(when)}", "stamp"))
-        if side == "note":
-            out.append(("label", text, "note"))
-            continue
-        up, down = bool(i) and together(rows[i - 1], row), i + 1 < len(rows) and together(row, rows[i + 1])
-        out.append(("picture" if text.startswith("file://") else "bubble", text, side, up, down, dark, marks))
-        if entry.get("state") == "failed":
-            out.append(("again", entry["id"], entry.get("why", "")))
-        elif i + 1 == len(rows) and entry["kind"] == "text" and side == "you" and not current and entry.get("state") != "sending":
-            out.append(("label", "Sent", "stamp"))
-    for c in current:
-        out.append(("label", history.STAGES.get(c["stage"], c["stage"]), "stamp"))
-        turns = talkback.unweave(c.get("heard", "")) or [("them", "...")]
-        for side, text in turns + ([("them", "...")] if turns[-1][0] == "you" else []):
-            out.append(("bubble", text, side, False, False, dark, ()))
-    return out
 
 
 def build(cell, again):
@@ -249,8 +217,3 @@ class Follow(Gtk.ScrolledWindow):
     def to_bottom(self):
         self.held = True
         self.settle()
-
-
-def since_text(since):
-    s = int(time.time() - since)
-    return f"{s // 60}:{s % 60:02d}"
