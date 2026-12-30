@@ -92,6 +92,9 @@ seconds for the sound before it speaks. OpenDuo fixed this on 2026-12-24; an old
 
 ## Tests (no phone needed)
 
+    sh test/container/run.sh          # all of them in Debian 13 (docker), a telephone exchange for test_sip included
+    python3 test/test_shown.py        # what a conversation and the list show, as plain data
+    python3 test/test_state.py        # what the window decides: a call taking over, where words go, links
     python3 test/test_doorman.py      # the answering machine, against a fake ModemManager (python-dbusmock)
     python3 test/test_callapp.py      # ringing, the lock screen's interface, talking back, blocking
     python3 test/test_texts.py        # a call becomes a text: rings meanwhile, dismissing, taking it, the microphone
