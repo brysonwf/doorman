@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); app=$(cd "$here/../.." && pwd)
 docker build -q -t doorman-test "$here" >/dev/null 2>&1
-[ $# -gt 0 ] || set -- $(cd "$app/test" && ls test_*.py | sed 's/\.py$//' | grep -vE "^test_(plasma|card)$")      # those two: workflow `plasma`
+[ $# -gt 0 ] || set -- $(cd "$app/test" && ls test_*.py | sed 's/\.py$//' | grep -v "^test_plasma$")      # that one: workflow `plasma`
 pbx=
 trap '[ -z "$pbx" ] || { docker rm -f "$pbx"; docker network rm "doorman-test-$$"; } >/dev/null' EXIT
 net=none
@@ -13,7 +13,8 @@ case " $* " in *" test_sip "*)
 	docker network create --internal "doorman-test-$$" >/dev/null                                      # baresip wants more than 127.0.0.1
 	pbx=$(docker run -d --rm --network "doorman-test-$$" doorman-pbx); net=container:$pbx
 esac
-docker run --rm --init --network "$net" -v "$app:/src:ro" doorman-test sh -c '
+# This computer's monitors are hidden: with one plugged in Doorman never darkens the screen at the ear
+docker run --rm --init --network "$net" --tmpfs /sys/class/drm -v "$app:/src:ro" doorman-test sh -c '
 	cp -r /src /w; chown -R tester /w; cd /w; bad=0
 	for t in "$@"; do
 		printf "%-16s" "$t"
