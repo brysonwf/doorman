@@ -118,6 +118,7 @@ class About:
         def somebody_else():
             robot.screen("list")
             self.backend.open(LONG)
+            robot.wait(.4)
         yield ("Opening a conversation, while a text comes in", somebody_else, "Sam", lambda: int(self.backend.number == SAM),
                lambda: self.disturb(robot))
         yield "Calling", lambda: robot.screen("conversation"), SAM, lambda: self.called.count("dial"), None

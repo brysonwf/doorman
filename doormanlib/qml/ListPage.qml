@@ -69,6 +69,15 @@ Kirigami.ScrollablePage {
         id: list
         model: root.backend.people_
         currentIndex: -1
+        Connections {                                      // opened by a call or a link: its line comes into sight
+            target: root.backend
+            property string number: ""
+            function onTurned() {
+                if (root.marks && root.backend.number !== number)
+                    Qt.callLater(() => list.positionViewAtIndex(root.backend.rowOf(root.backend.number), ListView.Contain))
+                number = root.backend.number
+            }
+        }
         PointHandler { onActiveChanged: root.backend.touched(active) }
 
         delegate: Controls.ItemDelegate {

@@ -57,7 +57,7 @@ class Window(QObject):
 
     @Slot()
     def away(self):
-        self.view.home()
+        self.view.rest()
         self.visit.stay()
         self.view.hide()
         self.backend.clock.stop()                            # hidden: nothing to draw, nothing to read

@@ -122,6 +122,10 @@ class Backend(QObject):
         self.list()
         self.ordered.emit()
 
+    @Slot(str, result=int)
+    def rowOf(self, number):                               # noqa: N802
+        return self.rows.at(number)
+
     @Slot(str)
     def open(self, number):
         self.state.number = number

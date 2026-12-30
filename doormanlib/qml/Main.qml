@@ -44,6 +44,11 @@ Kirigami.ApplicationWindow {
         over = ""
         arrange()
     }
+    function rest() {                                      // closed: no cursor waits in a field, or the keyboard would come at the next opening
+        home()
+        if (activeFocusItem)
+            activeFocusItem.focus = false
+    }
     function toList() {
         over = ""
         talking = false
