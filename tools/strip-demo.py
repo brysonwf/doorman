@@ -12,7 +12,7 @@ PEOPLE = {FULL: {"name": "Sam Rivers", "email": "sam@example.com", "address": "1
           LONG: {"name": "Alexandria Montgomery-Featherstonehaugh, Harbor Office", "email": "alexandria.montgomery.harbor.office@example.com",
                  "address": "Building 4, 12345 Old Lighthouse Boulevard North, Suite 200, Sampletown, NC 28000"}, NAMED: {"name": "Dentist"}}
 out, home = os.path.abspath(sys.argv[1]), tempfile.mkdtemp()
-window.STATUS = window.history.STATUS = os.path.join(home, "none.json")
+window.state.STATUS = window.history.STATUS = os.path.join(home, "none.json")
 with open(os.path.join(home, "doorman.conf"), "w") as f:
     f.write(f"[doorman]\nmessages = {home}\n")
 with open(os.path.join(home, "contacts.json"), "w") as f:
@@ -47,11 +47,11 @@ def draw(app):
                 print(name, look, "asked", wide, "is", win.get_width(), flush=True)
                 window.splash.save_png(win, os.path.join(out, f"{name}-{look}-{wide}.png"))
         if look == "light":                                     # they are on the phone
-            win.callers = [FULL]
+            win.state.callers = [FULL]
             win.open(FULL)
             wait(.6)
             window.splash.save_png(win, os.path.join(out, "call-light-360.png"))
-            win.callers = []
+            win.state.callers = []
     os._exit(0)
 
 

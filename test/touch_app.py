@@ -51,7 +51,7 @@ class About:
         window.settings.subprocess = types.SimpleNamespace(                    # no switch, no restart of anything
             Popen=lambda *_a, **_k: None, run=lambda *_a, **_k: types.SimpleNamespace(stdout="off"), TimeoutExpired=TimeoutError)
         self.home_, self.called = tempfile.mkdtemp(), []
-        window.STATUS = window.history.STATUS = os.path.join(self.home_, "none.json")
+        window.state.STATUS = window.history.STATUS = os.path.join(self.home_, "none.json")
         with open(f"{self.home_}/doorman.conf", "w") as f:
             f.write(f"[doorman]\nmessages = {self.home_}\n")
         with open(f"{self.home_}/contacts.json", "w") as f:

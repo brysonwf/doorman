@@ -44,7 +44,7 @@ class TrayIcon:
             f.write(self.newest + "\n")
 
     def look(self):
-        stamp = self.window.stamp()
+        stamp = self.window.state.stamp()
         if stamp != self.stamp:
             self.stamp, self.newest = stamp, newest(self.messages)
         new = self.newest > self.seen()

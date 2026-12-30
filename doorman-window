@@ -10,21 +10,18 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
-from doormanlib import callbar, chatview, closebutton, config, contacts, conversation, fingers, history, layout, onescreen, outbox, person, phone
-from doormanlib import settings, sidebar, splash, strip, texts, trayicon, visit
+from doormanlib import callbar, chatview, closebutton, config, contacts, fingers, history, layout, onescreen, outbox, person, phone
+from doormanlib import settings, sidebar, splash, state, strip, texts, trayicon, visit
 from doormanlib.compose import Composer
-from doormanlib.status import STATUS
-
-TAKE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "doorman-take")   # same file as doorman --take
 
 
 class Window(Composer, Adw.ApplicationWindow):
     def __init__(self, app, messages, conf):
         super().__init__(application=app, title="Doorman")
         self.insisted = False
-        self.messages, self.conf, self.seen, self.number, self.talks, self.callers, self.calling = messages, conf, None, None, [], [], False
+        self.conf = conf
         self.people = contacts.Contacts(os.path.join(os.path.dirname(conf), "contacts.json"))
-        self.past, self.outbox = [], outbox.Outbox(messages, self.outbox_changed)
+        self.outbox = outbox.Outbox(messages, self.outbox_changed)
         chatview.load_css()
         self.chat = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=12)
         clamp = Adw.Clamp(maximum_size=640, child=self.chat)
@@ -41,6 +38,7 @@ class Window(Composer, Adw.ApplicationWindow):
         self.strip = strip.Strip(talk, self.contact, lambda: self.phone.dial(texts.dialable(self.number)))
         talk.add_bottom_bar(self.bar)
         self.phone = phone.Phone(lambda: self.refresh())
+        self.state = state.State(messages, self.people, self.phone, self.outbox)
         self.callbar = callbar.CallBar(self.phone, self.people.name)
         talk.add_bottom_bar(self.callbar)
         talk.add_bottom_bar(self.composer())
@@ -122,48 +120,25 @@ class Window(Composer, Adw.ApplicationWindow):
         view = self.nav if self.split.get_collapsed() else self.inner            # beside the list, never across a hinge
         view.push(Adw.NavigationPage(title="Settings", child=self.pane(None, settings.page(self.conf), None)))
 
-    def stamp(self):
-        out = []
-        for p in (STATUS, os.path.join(self.messages, "calls.log"), os.path.join(self.messages, "texts.log")):
-            try:
-                out.append(os.stat(p).st_mtime_ns)
-            except OSError:
-                out.append(0)
-        return tuple(out)
+    number, callers, calling = (property(lambda self, what=what: getattr(self.state, what)) for what in ("number", "callers", "calling"))
 
     def refresh(self):
         current = history.now()
         mine = self.callbar.update(bool(current))
-        self.people.me = history.pretty(self.phone.own) if self.phone.own else None
-        self.people.fresh("")                         # the settings may have added some
-        stamp = (*self.stamp(), mine, self.people.me, self.people.read)
+        todo = self.state.look(current, mine)
         if self.phone.problem:
             self.toasts.add_toast(Adw.Toast(title=f"The call did not work: {self.phone.problem}", timeout=6))
             self.phone.problem = None
         if current:                                   # keep the call timer ticking
-            c = current[-1]
-            said = history.pretty(c["number"]) == self.number and " · type, and Doorman says it" or ""
-            self.stage.set_text(f"{self.people.name(history.pretty(c['number']))} · "
-                                f"{history.STAGES.get(c['stage'], c['stage'])} · {conversation.since_text(c['since'])}{said}")
-        if stamp != self.seen:
-            self.seen = stamp
-            waiting = self.outbox.entries()               # first: what it writes down is in the past then
-            self.past = history.past(self.messages)
-            callers = [history.pretty(c["number"]) for c in current] + ([mine] if mine else [])
-            self.callers = callers
-            self.people.seen([e["number"] for e in self.past] + callers)
-            self.talks = contacts.threads(self.past + waiting)
-            if callers and not (self.calling and self.number in callers):       # someone is calling: show that conversation
-                self.number = self.number if self.number in callers else callers[-1]
-                self.home()
-                self.split.set_show_content(True)
-            elif self.number is None and self.talks:
-                self.number = self.talks[0][0]
-            if self.calling and not callers:
-                self.visit.over()
-            self.calling = bool(callers)
+            self.stage.set_text(self.state.stage(current))
+        if state.CALL in todo:                        # someone is calling: show that conversation
+            self.home()
+            self.split.set_show_content(True)
+        if state.OVER in todo:
+            self.visit.over()
+        if state.DRAW in todo:
             self.draw(current)
-        taken = os.path.exists(TAKE)
+        taken = state.picking_up()
         self.bar.set_reveal_child(bool(current))
         self.button.set_sensitive(bool(current) and not taken)
         self.button.set_label("Picking up..." if taken else "Pick up")
@@ -171,66 +146,61 @@ class Window(Composer, Adw.ApplicationWindow):
 
     def draw(self, current=None):
         current = history.now() if current is None else current
-        self.side.fill(self.talks, self.number, [history.pretty(c["number"]) for c in current])
+        self.side.fill(self.state.talks, self.number, [history.pretty(c["number"]) for c in current])
         self.strip.show(self.number, self.people, self.number in self.callers)
-        held = any(history.pretty(c["number"]) == self.number for c in current)
+        held = self.state.held(current)
         self.entry.set_placeholder_text("Doorman says this to them" if held else "Text Message")
         self.attach.set_visible(not held)
-        real = bool(self.number) and any(ch.isdigit() for ch in self.number)       # not "unknown"
         self.talk(current)
-        self.entry.set_sensitive(real)
+        self.entry.set_sensitive(state.real(self.number))
 
     def talk(self, current):
         """The conversation. Drawn again only if something changed in it."""
-        drawn = conversation.cells(dict(self.talks).get(self.number, []), [c for c in current if history.pretty(c["number"]) == self.number],
-                               Adw.StyleManager.get_default().get_dark())
+        drawn = self.state.cells(current, Adw.StyleManager.get_default().get_dark())
         if chatview.fill(self.chat, drawn, self.outbox.again):
             self.scroll.went_on()
         self.scroll.turn_to(self.number)
 
     def sent_one(self):
         """Sent just now: the conversation first, the list after the movement."""
-        self.talks = contacts.threads(self.past + self.outbox.entries())
+        self.state.sent_one()
         self.scroll.held = True
         self.talk([])
         self.scroll.lift(self.chat)
         GLib.timeout_add(350, self.outbox_changed)
 
     def outbox_changed(self):
-        self.seen = None
+        self.state.seen = None
         self.refresh()
         return False
 
     def open(self, number):
         self.home()
-        self.number = number
+        self.state.number = number
         self.draw()
         self.split.set_show_content(True)
 
     def start(self, number):
-        if any(ch.isdigit() for ch in number):
+        if state.real(number):
             self.open(history.pretty(texts.dialable(number)))
             self.entry.grab_focus()
 
     def asked(self, words):
         """tel:, sms: and --dial, from other programs. A link only fills the number in; --dial is the owner's own."""
-        for kind, _colon, number in (w.partition(":") for w in words):
+        for kind, number in filter(None, map(state.link, words)):
             if kind == "settings":
                 self.settings()
-                continue
-            if kind == "show":
-                self.home()
-                self.split.set_show_content(False)
-                if number == "keypad":                # a number is typed in the search box
-                    self.side.search.grab_focus()
-                else:                                 # contacts: the same list, by name
-                    self.side.sort("name" if number == "contacts" else "recent")
-                continue
-            number = history.pretty(texts.dialable(number.split("?")[0]))
-            if any(ch.isdigit() for ch in number):
+            elif number:
                 self.open(number)
                 if kind == "dial":
                     self.phone.when_ready(lambda n=number: self.phone.dial(texts.dialable(n)))
+            else:
+                self.home()
+                self.split.set_show_content(False)
+                if kind == "keypad":                  # a number is typed in the search box
+                    self.side.search.grab_focus()
+                else:                                 # contacts: the same list, by name
+                    self.side.sort("name" if kind == "contacts" else "recent")
 
     def contact(self, _button):
         number = self.number
@@ -245,7 +215,7 @@ class Window(Composer, Adw.ApplicationWindow):
             self.draw()
 
     def pick_up(self, _button):
-        open(TAKE, "w").close()
+        state.pick_up()
         self.toasts.add_toast(Adw.Toast(title="Picking up: talk on the phone now", timeout=3))
         self.refresh()
 

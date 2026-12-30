@@ -4,11 +4,11 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
-from doormanlib import history, talkback
+from doormanlib import state
 
 
 class Composer:
-    """Needs from the window: number, outbox, toasts, sent_one()."""
+    """Needs from the window: number, state, outbox, toasts, sent_one()."""
 
     def composer(self):
         """The message box under the conversation."""
@@ -16,7 +16,7 @@ class Composer:
                                show_emoji_icon=True)
         self.send_button = Gtk.Button(icon_name="go-up-symbolic", valign=Gtk.Align.CENTER, sensitive=False,
                                       tooltip_text="Send", css_classes=["circular", "send"])
-        self.half, self.late = "", ("", 0)                    # the word the phone's keyboard is still underlining
+        self.draft = state.Draft()
         self.entry.connect("changed", self.typed)
         self.entry.get_delegate().connect("preedit-changed", self.underlined)
         self.entry.connect("activate", self.send)
@@ -42,27 +42,23 @@ class Composer:
         return row
 
     def underlined(self, _text, word):
-        self.half = word
+        self.draft.half = word
         self.typed()
 
     def typed(self, *_):
-        word, until = self.late
-        if word and self.entry.get_text().strip() == word and GLib.get_monotonic_time() < until:
-            self.late = ("", 0)
-            return self.entry.set_text("")                    # the keyboard hands over the word that has been sent already
+        if self.draft.leftover(self.entry.get_text()):
+            return self.entry.set_text("")
         self.send_button.set_sensitive(bool(self.words()))
 
     def words(self):
-        text, at = self.entry.get_text(), self.entry.get_position()
-        return (text[:at] + self.half + text[at:]).strip()
+        return self.draft.words(self.entry.get_text(), self.entry.get_position())
 
     def send(self, *_):
         """Into the conversation at once; the box is free for the next one."""
-        text, number = self.words(), self.number
+        text = self.words()
         if not text or not self.entry.get_sensitive():
             return
-        self.late = (self.half.strip(), GLib.get_monotonic_time() + 500000)
-        self.half = ""
+        self.draft.sent()
         self.entry.set_text("")
         self.entry.reset_im_context()
 
@@ -70,10 +66,7 @@ class Composer:
             if problem:                                       # the words go back into the box
                 self.not_sent(problem)
                 self.entry.set_text(self.entry.get_text() or text)
-        if any(history.pretty(c["number"]) == number for c in history.now()):      # Doorman has them on the line
-            talkback.ask(number, text, done)
-        else:
-            self.outbox.add(number, text)
+        if self.state.send(text, done):
             self.sent_one()
 
     def not_sent(self, problem):
