@@ -5,6 +5,7 @@ from PySide6.QtCore import QObject, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
 
 PANEL = 508, 714            # one screen of a Surface Duo 2, in points: 1344 x 1892 pixels at scale 2.65
+NARROW = 340
 
 
 def own_screen(screen):
@@ -43,6 +44,12 @@ class Layout(QObject):
         self.timer = QTimer(self, interval=300, singleShot=True)       # it can touch the wrong screen for a moment: wait until it has settled
         self.timer.timeout.connect(self.settled)
         self.as_new()
+        for changed in (window.windowStateChanged, window.visibleChanged, window.screenChanged):
+            changed.connect(lambda *_: self.spread())
+        app = QGuiApplication.instance()
+        for changed in (app.screenAdded, app.screenRemoved):
+            changed.connect(lambda *_: QTimer.singleShot(0, self.spread))
+        window.widthChanged.connect(self.insist)
         window.screenChanged.connect(lambda *_: self.timer.start())
         window.visibleChanged.connect(lambda *_: self.timer.start())
 
@@ -51,6 +58,19 @@ class Layout(QObject):
         self.opening, self.tries = True, 0
         self.window.setWindowState(Qt.WindowState.WindowNoState)
         self.window.resize(*size(expected()))
+
+    def spread(self):
+        """KWin's script maximizes the window in its height only when it is to lie over both panels, fully on one of them. Over both, that is
+        its least width: else KWin makes it one panel wide whenever the on-screen keyboard moves, and the two sizes chase each other."""
+        window, full = self.window, Qt.WindowState.WindowMaximized | Qt.WindowState.WindowFullScreen
+        over = window.isVisible() and both() and not window.windowStates() & full
+        window.setMinimumWidth(sum(s.geometry().width() for s in QGuiApplication.screens()) if over else NARROW)
+
+    def insist(self, width):
+        """Qt takes every size KWin says, also one below its least width (GTK does not). Said before it draws, KWin never sees it narrow."""
+        window = self.window
+        if window.isVisible() and width < window.minimumWidth() and both() and window.windowStates() == Qt.WindowState.WindowNoState:
+            window.resize(window.minimumWidth(), window.height())
 
     def settled(self):
         window, screen = self.window, self.window.screen()
