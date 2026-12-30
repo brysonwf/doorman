@@ -1,9 +1,9 @@
 """Doorman in the tray: gray, or green while there is a call or a message you have not seen. It lives with the window's program, which
 runs hidden after the window is closed. Quit ends that one; Doorman itself goes on taking calls."""
 import os, subprocess
-from gi.repository import GLib
+from gi.repository import Gio, GLib
 from . import history
-from .tray import Front, Tray
+from .tray import Tray
 
 ICONS = "app.doorman-tray", "app.doorman-tray-new"
 FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -17,14 +17,21 @@ def newest(messages):
     return ""
 
 
+def start(app, window, messages, conf):
+    """Without a session bus there is no tray."""
+    try:
+        return TrayIcon(Gio.bus_get_sync(Gio.BusType.SESSION), app, window, messages, conf)
+    except GLib.Error:
+        return None
+
+
 class TrayIcon:
-    def __init__(self, app, window, messages, conf):
+    """window: come_up(token), toggle(token), in_front(), and its state and visit."""
+    def __init__(self, bus, app, window, messages, conf):
         self.app, self.window, self.messages = app, window, messages
         self.file = os.path.join(os.path.dirname(conf), "seen")          # the time of the newest one you have seen
-        self.front = Front(window)
         self.stamp, self.newest = None, ""
-        self.tray = Tray(app.get_dbus_connection(), "doorman", "Doorman", ICONS, [("Open Doorman", self.open), ("Quit", self.quit)],
-                         click=self.click)
+        self.tray = Tray(bus, "doorman", "Doorman", ICONS, [("Open Doorman", self.open), ("Quit", self.quit)], click=self.click)
         self.look()
         if not os.path.exists(self.file):                                # the first time: all that is old news
             self.write()
@@ -48,23 +55,19 @@ class TrayIcon:
         if stamp != self.stamp:
             self.stamp, self.newest = stamp, newest(self.messages)
         new = self.newest > self.seen()
-        if new and self.window.get_visible() and self.window.is_active() and not self.window.visit.on:    # a call's own window: seen by nobody
+        if new and self.window.in_front() and not self.window.visit.on:    # a call's own window: seen by nobody
             self.write()
             new = False
-        self.tray.set(new or any(c["stage"] != "ringing" for c in history.now()) and not self.window.is_active())
+        self.tray.set(new or any(c["stage"] != "ringing" for c in history.now()) and not self.window.in_front())
         return True
 
     def click(self, token):
         """Opens it; in front already, closes it. Behind another window it comes to the front."""
-        if self.front.now():
-            self.window.close()
-        else:
-            self.open(token)
+        self.window.toggle(token or "")
 
     def open(self, token):
-        if token:
-            self.window.set_startup_id(token)
-        self.window.come_up()
+        self.window.visit.stay()
+        self.window.come_up(token or "")
 
     def quit(self, _token):
         self.tray.hide()

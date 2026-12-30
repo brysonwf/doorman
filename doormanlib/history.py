@@ -1,10 +1,11 @@
-"""Reads what doorman-window shows, with no GTK here so it can be tested: past calls from calls.log and the call
+"""Reads what doorman-window shows, with no window toolkit here so it can be tested: past calls from calls.log and the call
 happening now from doorman-call.json (status.py), with texts (texts.log) mixed in by time. Each becomes chat items:
   ("them", text)  the caller's words, left like a chat; ("you", text) what you did, right;
   ("note", text)  a small grey line (hung up, not answered)."""
 import json, os, re
 from datetime import datetime
 from . import reactions
+from .clock import CLOCK
 from .status import STATUS
 from .talkback import unweave
 
@@ -99,4 +100,4 @@ def day_label(when, today=None):
 
 
 def clock(when):
-    return when.strftime("%-I:%M %p")
+    return CLOCK.text(when)

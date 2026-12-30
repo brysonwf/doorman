@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The message box under a conversation: type a text, send it, send a picture. While Doorman has them on the line it says what is typed.
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Dialogs as Dialogs
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+
+Controls.ToolBar {
+    id: root
+    required property var backend
+    property bool beside: false
+    signal sent()
+
+    function write() { entry.forceActiveFocus() }
+    function send() {
+        // The keyboard keeps the last word underlined, not yet in the box: it goes along
+        if (!backend.send(entry.text, entry.cursorPosition, entry.preeditText))
+            return
+        Qt.inputMethod.reset()
+        entry.clear()
+        sent()
+    }
+
+    position: Controls.ToolBar.Footer
+    contentItem: RowLayout {
+        spacing: Kirigami.Units.smallSpacing
+        Controls.ToolButton {
+            visible: !root.backend.held
+            enabled: root.backend.real
+            focusPolicy: Qt.NoFocus                        // the cursor stays in the box, so the keyboard stays open
+            implicitWidth: Kirigami.Units.gridUnit * 2.5
+            implicitHeight: implicitWidth
+            icon.name: "insert-image"
+            text: "Send a picture"
+            display: Controls.AbstractButton.IconOnly
+            Controls.ToolTip.text: text
+            Controls.ToolTip.visible: hovered && root.beside
+            onClicked: file.open()
+        }
+        Controls.TextField {
+            id: entry
+            objectName: "message"
+            Layout.fillWidth: true
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 2.5
+            enabled: root.backend.real
+            placeholderText: root.backend.held ? "Doorman says this to them" : "Text Message"
+            Accessible.name: placeholderText
+            EnterKey.type: Qt.EnterKeySend
+            onTextChanged: if (root.backend.leftover(text)) clear()
+            onAccepted: root.send()
+        }
+        // The finger going down sends: a tap that would take the cursor out of the box closed the phone's keyboard once, the button moved
+        // away from under the finger, and the tap was lost
+        Controls.ToolButton {
+            id: go
+            focusPolicy: Qt.NoFocus
+            enabled: entry.enabled && root.backend.canSend(entry.text, entry.cursorPosition, entry.preeditText)
+            implicitWidth: Kirigami.Units.gridUnit * 3
+            implicitHeight: implicitWidth
+            icon.name: "document-send"
+            text: "Send"
+            display: Controls.AbstractButton.IconOnly
+            Controls.ToolTip.text: text
+            Controls.ToolTip.visible: hovered && root.beside
+            onPressed: root.send()
+        }
+    }
+
+    Connections {
+        target: root.backend
+        function onBack(words) { if (!entry.text) entry.text = words }
+    }
+    Dialogs.FileDialog {
+        id: file
+        title: "Send a picture"
+        nameFilters: ["Pictures (*.jpg *.jpeg *.png *.gif *.webp *.heic *.bmp)", "All files (*)"]
+        onAccepted: root.backend.picture(selectedFile)
+    }
+}
