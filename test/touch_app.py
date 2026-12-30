@@ -214,7 +214,9 @@ class About:
 
 
 def every(item):
+    """All at once, not one by one: what is done with them may delete some."""
     import side_qt
+    out = []
     for child in side_qt.items(item):
-        yield child
-        yield from every(child)
+        out += [child, *every(child)]
+    return out

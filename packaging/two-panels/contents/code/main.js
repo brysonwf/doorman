@@ -53,16 +53,30 @@ function place(w) {
     busy = false;
 }
 
-// lower than the screen, but is the keyboard really there? It can be gone again before the window has followed
-function lower() {
-    known.filter(w => panels() && w.frameGeometry.height < area(panels()[0]).height - 1).forEach(w =>
-        callDBus("org.kde.KWin", "/VirtualKeyboard", "org.freedesktop.DBus.Properties", "Get", "org.kde.kwin.VirtualKeyboard", "visible", up => {
-            const two = panels(), now = w.frameGeometry;
-            if (up || !two) return;
-            w.frameGeometry = { x: now.x, y: area(two[0]).y, width: now.width, height: area(two[0]).height };
-        }));
+// The keyboard comes and goes faster than a window follows: KWin's last word can be one step behind. Then the window stays low without a
+// keyboard, or the box being written in lies under the keys. So when all is quiet: low with the keyboard, as KWin had it, and else full
+let low = 0;
+const quiet = new QTimer();
+quiet.interval = 150;
+quiet.singleShot = true;
+quiet.timeout.connect(() => {
+    if (!panels()) return;
+    callDBus("org.kde.KWin", "/VirtualKeyboard", "org.freedesktop.DBus.Properties", "Get", "org.kde.kwin.VirtualKeyboard", "visible", up => {
+        const two = panels();
+        if (two) known.forEach(w => {
+            const now = w.frameGeometry, full = area(two[0]), isLow = now.height < full.height - 1;
+            const height = !up ? full.height : !isLow && low && w.active && w.maximizeMode === 1 ? low : now.height;
+            if (w.minimized || w.fullScreen || Math.abs(height - now.height) < 0.5) return;
+            w.frameGeometry = { x: now.x, y: full.y, width: now.width, height: height };
+        });
+    });
+});
+function moved(w) {
+    const two = panels(), height = w.frameGeometry.height;
+    if (two && height < area(two[0]).height - 1 && workspace.windowList().some(k => k.inputMethod)) low = height;
+    quiet.start();
 }
-check.timeout.connect(() => { lower(); wake(); });
+check.timeout.connect(wake);
 
 // When a screen comes, KWin 6.3.6 now and then forgets to tell the window that it may draw again. Doorman has heard its new size and waits
 // for that, as wide as before, until something redraws it (seen 1 time in 4 in the pretend Duo, 2026-12-30). A blink nobody sees does.
@@ -85,10 +99,11 @@ again.singleShot = true;
 again.timeout.connect(placeAll);
 
 function take(w) {
+    if (w.inputMethod) quiet.start();
     if (!doorman(w)) return;
     if (known.indexOf(w) < 0) {
         known.push(w);
-        w.frameGeometryChanged.connect(() => { place(w); check.start(); });
+        w.frameGeometryChanged.connect(() => { moved(w); place(w); check.start(); });
         w.maximizedChanged.connect(() => { place(w); again.start(); });
         w.minimizedChanged.connect(() => { if (!w.minimized) shared = false; place(w); });
     }
@@ -98,6 +113,7 @@ function take(w) {
 
 workspace.windowAdded.connect(take);
 workspace.windowRemoved.connect(w => {
+    if (w.inputMethod) quiet.start();
     const i = known.indexOf(w);
     if (i >= 0) known.splice(i, 1);
     if (!others().length) shared = false;
