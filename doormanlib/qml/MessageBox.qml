@@ -41,6 +41,8 @@ Controls.ToolBar {
         }
         Controls.TextField {
             id: entry
+            // see Field.qml; sending takes the cursor away and gives it back
+            onActiveFocusChanged: if (!activeFocus) Qt.callLater(() => { if (!activeFocus && Window.active) focus = false })
             objectName: "message"
             Layout.fillWidth: true
             Layout.preferredHeight: Kirigami.Units.gridUnit * 2.5

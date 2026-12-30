@@ -54,6 +54,8 @@ Kirigami.ScrollablePage {
             implicitHeight: Kirigami.Units.gridUnit * 2.5
             placeholderText: "Name or number"
             autoAccept: false
+            // see Field.qml
+            onActiveFocusChanged: if (!activeFocus) Qt.callLater(() => { if (!activeFocus && Window.active) focus = false })
             onTextChanged: root.backend.search(text)
             onAccepted: {
                 const number = root.backend.enter(text)

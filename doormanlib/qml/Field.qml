@@ -12,6 +12,9 @@ FormCard.FormTextFieldDelegate {
         field.focus = false
         root.focus = false
     }
+    // The cursor went elsewhere in the window: let go of it, or it comes back by itself later, and the keyboard with it. A moment later,
+    // for it blinks away and back while it is given
+    onFieldActiveFocusChanged: if (!fieldActiveFocus) Qt.callLater(() => { if (!fieldActiveFocus && Window.active) rest() })
     MouseArea {
         parent: root
         anchors.fill: parent
