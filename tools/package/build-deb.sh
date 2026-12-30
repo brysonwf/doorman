@@ -40,7 +40,7 @@ Depends: python3, python3-gi, gir1.2-glib-2.0, modemmanager, libnotify-bin,
  python3-pyside6.qtwidgets, python3-pyside6.qtqml, python3-pyside6.qtquick, python3-pyside6.qtquickcontrols2, python3-pyside6.qtdbus,
  qml6-module-org-kde-kirigami, qml6-module-org-kde-kirigamiaddons-formcard, qml6-module-org-kde-kirigamiaddons-components,
  qml6-module-org-kde-desktop, qml6-module-qtquick-dialogs, qt6-svg-plugins, qt6-wayland, breeze-icon-theme
-Recommends: flite, feedbackd, mmsd-tng, pipewire-bin | pulseaudio-utils, alsa-utils
+Recommends: fonts-noto-color-emoji, flite, feedbackd, mmsd-tng, pipewire-bin | pulseaudio-utils, alsa-utils
 Suggests: baresip, doorman-callcard
 Section: comm
 Priority: optional

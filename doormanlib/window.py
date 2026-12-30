@@ -26,6 +26,9 @@ def program():
     app.setDesktopFileName("app.doorman")                    # KWin knows the window by this name (packaging/two-panels)
     app.setWindowIcon(QIcon.fromTheme("app.doorman"))
     app.setStartDragDistance(WANDER)
+    letters = app.font()                                     # with hundreds of fonts Qt's own search ends before the one for emoji
+    letters.setFamilies([*letters.families(), "Noto Color Emoji"])
+    app.setFont(letters)
     app.setQuitOnLastWindowClosed(False)
     if not os.environ.get("QT_QUICK_CONTROLS_STYLE"):        # the phone's session names its own
         QQuickStyle.setStyle("org.kde.desktop")
