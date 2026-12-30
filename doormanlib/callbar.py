@@ -1,6 +1,6 @@
 """The bar for a call that is yours: answer, mute, keypad, hang up. (While Doorman has the caller: its Pick up button.)"""
 from gi.repository import Gtk
-from . import chatview, history
+from . import conversation, history
 from .phone import ACTIVE, RINGING_IN, WAITING, WORDS
 
 KEYS = "123456789*0#"
@@ -67,7 +67,7 @@ class CallBar(Gtk.Revealer):
             self.sounding = path
             self.phone.audio(True)
         number = history.pretty(call["number"])
-        self.words.set_text(f"{self.name(number)} · " + (chatview.since_text(call["since"]) if on else WORDS.get(call["state"], "")))
+        self.words.set_text(f"{self.name(number)} · " + (conversation.since_text(call["since"]) if on else WORDS.get(call["state"], "")))
         self.answer.set_visible(ringing)
         self.mute.set_visible(on)
         self.loud.set_visible(on)
