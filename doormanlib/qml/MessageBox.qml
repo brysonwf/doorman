@@ -23,7 +23,9 @@ Controls.ToolBar {
         sent()
     }
 
+    Look { id: look }
     position: Controls.ToolBar.Footer
+    background: Rectangle { color: look.page }
     contentItem: RowLayout {
         spacing: Kirigami.Units.mediumSpacing
         Controls.ToolButton {
@@ -32,7 +34,19 @@ Controls.ToolBar {
             focusPolicy: Qt.NoFocus                        // the cursor stays in the box, so the keyboard stays open
             implicitWidth: Kirigami.Units.gridUnit * 2.5
             implicitHeight: implicitWidth
-            icon.name: "insert-image"
+            icon.name: "list-add-symbolic"
+            icon.color: look.faint
+            icon.width: Kirigami.Units.iconSizes.small
+            icon.height: Kirigami.Units.iconSizes.small
+            background: Item {                             // drawn smaller than a finger needs
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Kirigami.Units.gridUnit * 1.9
+                    height: width
+                    radius: width / 2
+                    color: parent.parent.down ? look.line : look.field
+                }
+            }
             text: "Send a picture"
             display: Controls.AbstractButton.IconOnly
             Controls.ToolTip.text: text
@@ -47,6 +61,20 @@ Controls.ToolBar {
             Layout.fillWidth: true
             Layout.preferredHeight: Kirigami.Units.gridUnit * 2.5
             enabled: root.backend.real
+            leftPadding: Kirigami.Units.gridUnit
+            rightPadding: go.width
+            color: look.ink
+            placeholderTextColor: look.faint
+            selectionColor: look.you
+            background: Item {
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: height / 2
+                    color: "transparent"
+                    border { width: 1; color: look.line }
+                }
+            }
             placeholderText: root.backend.held ? "Doorman says this to them" : "Text Message"
             Accessible.name: placeholderText
             EnterKey.type: Qt.EnterKeySend
@@ -59,9 +87,24 @@ Controls.ToolBar {
             id: go
             focusPolicy: Qt.NoFocus
             enabled: entry.enabled && root.backend.canSend(entry.text, entry.cursorPosition, entry.preeditText)
+            // in the box, at its right end; without words there is nothing to send, and no button
+            Layout.leftMargin: -width - parent.spacing
             implicitWidth: Kirigami.Units.gridUnit * 3
             implicitHeight: implicitWidth
-            icon.name: "document-send"
+            opacity: enabled ? 1 : 0
+            icon.name: "go-up-symbolic"
+            icon.color: "#ffffff"
+            icon.width: Kirigami.Units.iconSizes.small
+            icon.height: Kirigami.Units.iconSizes.small
+            background: Item {
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Kirigami.Units.gridUnit * 1.8
+                    height: width
+                    radius: width / 2
+                    color: look.you
+                }
+            }
             text: "Send"
             display: Controls.AbstractButton.IconOnly
             Controls.ToolTip.text: text

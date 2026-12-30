@@ -9,7 +9,9 @@ Controls.ToolBar {
     id: root
     required property var line
 
+    Look { id: look }
     position: Controls.ToolBar.Footer
+    background: Rectangle { color: look.page }
     visible: line.doormans || line.mine
     padding: Kirigami.Units.largeSpacing
     contentItem: ColumnLayout {
@@ -31,7 +33,7 @@ Controls.ToolBar {
             Layout.alignment: Qt.AlignHCenter
             visible: root.line.doormans
             enabled: !root.line.pickingUp
-            tint: Kirigami.Theme.positiveTextColor
+            tint: look.green
             icon.name: "call-start"
             text: root.line.pickingUp ? "Picking up..." : "Pick up"
             words: true
@@ -49,7 +51,7 @@ Controls.ToolBar {
             spacing: Kirigami.Units.gridUnit
             CallButton {
                 visible: root.line.ringing
-                tint: Kirigami.Theme.positiveTextColor
+                tint: look.green
                 icon.name: "call-start"
                 text: "Answer"
                 onClicked: root.line.answer()
@@ -75,7 +77,7 @@ Controls.ToolBar {
                 onClicked: root.line.speaker(!root.line.loud)
             }
             CallButton {
-                tint: Kirigami.Theme.negativeTextColor
+                tint: look.red
                 icon.name: "call-stop"
                 text: "Hang up"
                 onClicked: root.line.hangUp()
@@ -97,7 +99,7 @@ Controls.ToolBar {
                 onClicked: root.line.swap()
             }
             CallButton {
-                tint: Kirigami.Theme.negativeTextColor
+                tint: look.red
                 icon.name: "call-stop"
                 text: "Hang up the other call"
                 onClicked: root.line.hangUpOther()

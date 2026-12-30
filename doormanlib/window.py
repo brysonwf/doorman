@@ -3,7 +3,7 @@
 next opening is there at once."""
 import os, sys, time
 from PySide6.QtCore import QObject, QTimer, QUrl, Slot
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QFontDatabase, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtWidgets import QApplication
@@ -26,8 +26,9 @@ def program():
     app.setDesktopFileName("app.doorman")                    # KWin knows the window by this name (packaging/two-panels)
     app.setWindowIcon(QIcon.fromTheme("app.doorman"))
     app.setStartDragDistance(WANDER)
-    letters = app.font()                                     # with hundreds of fonts Qt's own search ends before the one for emoji
-    letters.setFamilies([*letters.families(), "Noto Color Emoji"])
+    # Inter is nearest to the iPhone's letters. Emoji by name: with hundreds of fonts Qt's own search ends before that font
+    letters = app.font()
+    letters.setFamilies([*(["Inter"] if "Inter" in QFontDatabase.families() else []), *letters.families(), "Noto Color Emoji"])
     app.setFont(letters)
     app.setQuitOnLastWindowClosed(False)
     if not os.environ.get("QT_QUICK_CONTROLS_STYLE"):        # the phone's session names its own

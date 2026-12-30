@@ -10,7 +10,7 @@ Controls.AbstractButton {
     property color tint: "transparent"                     // none: a plain one
     property bool words: false                             // its words beside the picture, for the wide one
     readonly property bool plain: tint.a === 0
-    readonly property color ink: plain && !checked ? Kirigami.Theme.textColor : Kirigami.Theme.backgroundColor
+    readonly property color ink: !plain ? "#ffffff" : checked ? Kirigami.Theme.backgroundColor : Kirigami.Theme.textColor
 
     implicitHeight: Kirigami.Units.gridUnit * 3
     implicitWidth: words ? row.implicitWidth + height : implicitHeight

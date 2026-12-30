@@ -20,6 +20,8 @@ Kirigami.ScrollablePage {
     function write() { box.write() }
     function rest() { box.rest() }
 
+    Look { id: look }
+    background: Rectangle { color: look.page }
     title: backend.name
     titleDelegate: RowLayout {
         Layout.fillWidth: true
@@ -35,14 +37,28 @@ Kirigami.ScrollablePage {
             Controls.ToolTip.text: "Open this contact"
             Controls.ToolTip.visible: hovered && root.beside
             Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
-            contentItem: Kirigami.Heading {
-                objectName: "who"
-                level: 2
-                text: name.text
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                verticalAlignment: Text.AlignVCenter
-                color: root.backend.known ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
+            contentItem: RowLayout {
+                spacing: Kirigami.Units.smallSpacing
+                Kirigami.Heading {
+                    objectName: "who"
+                    Layout.maximumWidth: name.availableWidth - more.width - parent.spacing
+                    level: 2
+                    font.weight: Font.DemiBold
+                    text: name.text
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: root.backend.known ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
+                }
+                Kirigami.Icon {
+                    id: more
+                    visible: root.backend.real
+                    source: "go-next-symbolic"
+                    color: look.faint
+                    isMask: true
+                    implicitWidth: Kirigami.Units.iconSizes.small * .75
+                    implicitHeight: implicitWidth
+                }
+                Item { Layout.fillWidth: true }
             }
         }
         Controls.ToolButton {
@@ -51,7 +67,7 @@ Kirigami.ScrollablePage {
             enabled: !root.backend.busy
             focusPolicy: Qt.NoFocus
             icon.name: "call-start"
-            icon.color: Kirigami.Theme.positiveTextColor
+            icon.color: look.green
             text: root.backend.number
             Accessible.name: "Call " + text
             Controls.ToolTip.text: "Call " + text
@@ -71,7 +87,7 @@ Kirigami.ScrollablePage {
         horizontalPadding: Kirigami.Units.largeSpacing * 2
         verticalPadding: Kirigami.Units.smallSpacing
         contentItem: RowLayout {
-            id: more
+            id: where
             spacing: Kirigami.Units.gridUnit
             component Part: Controls.Label {
                 objectName: "part"
@@ -83,7 +99,7 @@ Kirigami.ScrollablePage {
             }
             Part {
                 text: root.backend.email
-                Layout.maximumWidth: root.backend.address ? more.width / 2 : more.width
+                Layout.maximumWidth: root.backend.address ? where.width / 2 : where.width
             }
             Part {
                 text: root.backend.address

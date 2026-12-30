@@ -130,8 +130,9 @@ def closing_and_visits(hand):
     visit.LINGER = 600
     win = hand.win
     hand.view.open(ZOE)
-    hand.wait()
-    hand.tap(hand.field("message"))
+    until = time.monotonic() + 9                                # KDE's notice about the call lies over the message box until it goes
+    while hand.view.activeFocusItem().objectName() != "message" and time.monotonic() < until:
+        hand.tap(hand.field("message"))
     assert hand.view.activeFocusItem().objectName() == "message"
     win.view.close()
     hand.wait()

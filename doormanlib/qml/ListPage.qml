@@ -19,6 +19,8 @@ Kirigami.ScrollablePage {
     function fromTheTop() { list.positionViewAtBeginning() }
     function find() { search.forceActiveFocus() }
 
+    Look { id: look }
+    background: Rectangle { color: look.page }
     title: "Doorman"
     readonly property var orders: [{ key: "recent", words: "Recent" }, { key: "name", words: "Name" }]
     titleDelegate: RowLayout {                             // not Kirigami's actions: they stand closer together than fingers need
@@ -52,6 +54,9 @@ Kirigami.ScrollablePage {
             id: search
             objectName: "search"
             implicitHeight: Kirigami.Units.gridUnit * 2.5
+            background: Rectangle { radius: Kirigami.Units.gridUnit * .6; color: look.field }
+            color: look.ink
+            placeholderTextColor: look.faint
             placeholderText: "Name or number"
             autoAccept: false
             // see Field.qml
@@ -90,7 +95,7 @@ Kirigami.ScrollablePage {
         delegate: Controls.ItemDelegate {
             id: line
             required property var model
-            readonly property color faint: highlighted || down ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.disabledTextColor
+            readonly property color faint: highlighted ? "#d0e4ff" : look.faint
             width: ListView.view.width
             text: model.name
             highlighted: root.marks && !model.new && root.backend.number === model.number
@@ -102,15 +107,48 @@ Kirigami.ScrollablePage {
                 search.focus = false                       // found: the keyboard goes
                 root.chosen(number, fresh)
             }
+            background: Item {
+                Rectangle {
+                    anchors { fill: parent; leftMargin: Kirigami.Units.smallSpacing; rightMargin: Kirigami.Units.smallSpacing }
+                    radius: Kirigami.Units.gridUnit * .55
+                    color: line.highlighted ? look.you : line.down ? look.line : "transparent"
+                }
+                Rectangle {                                // a thin line under the words, not under the picture
+                    visible: !line.highlighted
+                    anchors { bottom: parent.bottom; right: parent.right; left: parent.left; leftMargin: line.leftPadding + Kirigami.Units.gridUnit * 3 }
+                    height: 1
+                    color: look.line
+                }
+            }
+            leftPadding: Kirigami.Units.largeSpacing * 1.5
+            rightPadding: leftPadding
             contentItem: RowLayout {
                 spacing: Kirigami.Units.largeSpacing
-                Components.Avatar {
-                    name: line.model.known ? line.model.name : ""
-                    // without a name: a gray one, or KDE draws its little person in white on nearly white
-                    color: line.model.known ? Components.NameUtils.colorsFromString(name)
-                        : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, .25)
+                Rectangle {                                // letters on gray, as in iOS; without a name a little person
                     implicitWidth: Kirigami.Units.gridUnit * 2.5
                     implicitHeight: implicitWidth
+                    radius: width / 2
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#a6abb9" }
+                        GradientStop { position: 1; color: "#858994" }
+                    }
+                    Controls.Label {
+                        anchors.centerIn: parent
+                        visible: line.model.known
+                        text: line.model.known ? Components.NameUtils.initialsFromString(line.model.name) : ""
+                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.3
+                        font.weight: Font.Medium
+                        color: "#ffffff"
+                    }
+                    Kirigami.Icon {
+                        anchors.centerIn: parent
+                        visible: !line.model.known
+                        source: "user-symbolic"
+                        color: "#ffffff"
+                        isMask: true
+                        width: Kirigami.Units.iconSizes.smallMedium
+                        height: width
+                    }
                 }
                 ColumnLayout {
                     spacing: 0
@@ -120,9 +158,9 @@ Kirigami.ScrollablePage {
                             objectName: "heading"
                             Layout.fillWidth: true
                             text: line.model.name
-                            font.bold: true
+                            font.weight: Font.DemiBold
                             elide: Text.ElideRight
-                            color: line.highlighted || line.down ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                            color: line.highlighted ? "#ffffff" : look.ink
                         }
                         Controls.Label {
                             text: line.model.side
