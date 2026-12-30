@@ -1,4 +1,4 @@
-"""People, by phone number, and their conversations (no GTK here, so it can be tested).
+"""People, by phone number, and their conversations (no window toolkit here, so it can be tested).
 
 contacts.json (next to doorman.conf): {"(555) 555-0142": {"name": "Marina"}, "(555) 555-0177": {"auto": true}}.
 Whoever calls or texts is added by itself ("auto"), so nobody's history gets lost; an entry with a name is one the owner

@@ -3,6 +3,7 @@
 No window toolkit here: the window asks look() twice a second and does what it answers."""
 import os, time
 from . import contacts, conversation, history, talkback, texts
+from .clock import CLOCK
 from .screener import TAKE
 from .status import STATUS
 
@@ -26,7 +27,7 @@ class State:
         What the window has to do, in this order: some of CALL, OVER, DRAW."""
         self.people.me = history.pretty(self.phone.own) if self.phone.own else None
         self.people.fresh("")                         # the settings may have added some
-        stamp = (*self.stamp(), mine, self.people.me, self.people.read)
+        stamp = (*self.stamp(), mine, self.people.me, self.people.read, CLOCK.look())
         if stamp == self.seen:
             return []
         self.seen, todo = stamp, []
@@ -53,9 +54,9 @@ class State:
         """Something is on its way: it is in its conversation now."""
         self.talks = contacts.threads(self.past + self.outbox.entries())
 
-    def cells(self, current, dark=False):
-        """The open conversation, for conversation.py's kinds of things to draw."""
-        return conversation.cells(dict(self.talks).get(self.number, []), [c for c in current if history.pretty(c["number"]) == self.number], dark)
+    def keyed(self, current):
+        """The open conversation, [(key, thing to draw)] as conversation.py has them."""
+        return conversation.keyed(dict(self.talks).get(self.number, []), [c for c in current if history.pretty(c["number"]) == self.number])
 
     def held(self, current, number=None):
         """Doorman has them on the line, so what is typed is said to them."""

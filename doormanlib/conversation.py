@@ -2,7 +2,7 @@
 """What a conversation shows, as plain data: no window toolkit here, so any window can draw it and tests can read it.
 cells() gives one tuple per thing to draw:
   ("label", words, "stamp" | "note")
-  ("bubble" | "picture", words or file://, "you" | "them", up, down, dark, marks)   up, down: joined to the one above, below
+  ("bubble" | "picture", words or file://, "you" | "them", up, down, marks)   up, down: joined to the one above, below
   ("again", id, why)                                                                a text that was not sent"""
 import time
 from datetime import timedelta
@@ -11,7 +11,7 @@ from . import history, talkback
 PAUSE = timedelta(hours=1)                               # a new time stamp after this long
 
 
-def cells(calls, current, dark=False):
+def cells(calls, current):
     """One conversation as the things to draw, the newest last: its past calls and texts, then the call happening now."""
     out = [] if calls or current else [("label", "No messages yet", "note")]
     rows = [(c["when"], side, text, tuple(c.get("marks") or ()), c) for c in calls for side, text in c["items"]]
@@ -26,7 +26,7 @@ def cells(calls, current, dark=False):
             out.append(("label", text, "note"))
             continue
         up, down = bool(i) and together(rows[i - 1], row), i + 1 < len(rows) and together(row, rows[i + 1])
-        out.append(("picture" if text.startswith("file://") else "bubble", text, side, up, down, dark, marks))
+        out.append(("picture" if text.startswith("file://") else "bubble", text, side, up, down, marks))
         if entry.get("state") == "failed":
             out.append(("again", entry["id"], entry.get("why", "")))
         elif i + 1 == len(rows) and entry["kind"] == "text" and side == "you" and not current and entry.get("state") != "sending":
@@ -35,7 +35,21 @@ def cells(calls, current, dark=False):
         out.append(("label", history.STAGES.get(c["stage"], c["stage"]), "stamp"))
         turns = talkback.unweave(c.get("heard", "")) or [("them", "...")]
         for side, text in turns + ([("them", "...")] if turns[-1][0] == "you" else []):
-            out.append(("bubble", text, side, False, False, dark, ()))
+            out.append(("bubble", text, side, False, False, ()))
+    return out
+
+
+def keyed(calls, current):
+    """[(key, cell)]: the same key for the same thing the next time, so that a window can keep what it has drawn."""
+    out, count, live = [], {}, len(cells([], current)) if current else 0
+    drawn = cells(calls, current)
+    for i, cell in enumerate(drawn):
+        if i >= len(drawn) - live:                       # their words are still growing: it is the place that stays
+            out.append((f"live {i - len(drawn) + live} {cell[0]}", cell))
+            continue
+        same = cell[:3] if cell[0] in ("bubble", "picture") else cell[:2]
+        count[same] = count.get(same, 0) + 1
+        out.append((f"{same} {count[same]}", cell))
     return out
 
 

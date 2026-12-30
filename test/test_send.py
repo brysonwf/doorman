@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Sending a text from the window, with a pretend modem (needs GTK 4, libadwaita, xvfb-run and xdotool for a real finger).
+"""Sending a text from the window, with a pretend modem (the window part needs PySide6 and Kirigami).
 Run: python3 test/test_send.py"""
-import os, shutil, subprocess, sys, tempfile, unittest
+import importlib.util, os, shutil, subprocess, sys, tempfile, unittest
 from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 from doormanlib import conversation, history, outbox
+from window_kit import screen
 
 HER = "(555) 555-0142"
 
@@ -84,15 +85,13 @@ class CellsTest(unittest.TestCase):
             self.assertEqual(self.shapes(one, ((8, 1), "you", "b", {"state": state, "id": 1}))[-1], last)
 
 
-@unittest.skipUnless(shutil.which("xvfb-run") and shutil.which("xdotool"), "needs xvfb-run and xdotool")
+@unittest.skipUnless(importlib.util.find_spec("PySide6"), "needs PySide6 and Kirigami")
 class FingerTest(unittest.TestCase):
     def test_one_tap_one_text(self):
-        env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-        env |= {"XDG_RUNTIME_DIR": tempfile.mkdtemp(), "ADW_DISABLE_PORTAL": "1", "GDK_DEBUG": "no-portals"}
-        done = subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 508x714x24", "dbus-run-session", "--", "python3", os.path.join(HERE, "use_send.py")],
-                              env=env, capture_output=True, text=True, timeout=90)
+        done = subprocess.run(["dbus-run-session", "--", sys.executable, os.path.join(HERE, "use_send.py")], env=screen("phone"),
+                              capture_output=True, text=True, timeout=90)
         self.assertIn("all good", done.stdout, done.stdout + done.stderr)
-        print(*[row for row in done.stdout.splitlines() if " ms" in row], sep="\n")
+        print(done.stdout.replace("all good", "").strip())
 
 
 if __name__ == "__main__":

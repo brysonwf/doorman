@@ -66,7 +66,7 @@ class Look(unittest.TestCase):
             self.assertTrue(self.state.send("hi", print))
         self.state.sent_one()
         self.assertEqual(self.box.items, [(BOB, "hi")])
-        self.assertEqual(self.state.cells([])[-1][1], "hi")
+        self.assertEqual(self.state.keyed([])[-1][1][1], "hi")
 
 
 class Links(unittest.TestCase):
@@ -157,7 +157,7 @@ class Settings(unittest.TestCase):
 class NoToolkit(unittest.TestCase):
     def test_these_load_no_window_toolkit(self):
         code = ("import sys; sys.path.insert(0, sys.argv[1]); from doormanlib import options, ownerscall, state; "
-                "print([m for m in sys.modules if m.startswith('gi.repository.') and m[14:] in ('Gtk', 'Gdk', 'Adw')])")
+                "print([m for m in sys.modules if m.startswith('gi.repository.') and m[14:] in ('Gtk', 'Gdk', 'Adw') or m == 'PySide6'])")
         out = subprocess.run([sys.executable, "-c", code, os.path.join(HERE, "..")], capture_output=True, text=True, check=True).stdout
         self.assertEqual(out.strip(), "[]")
 

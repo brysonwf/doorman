@@ -1,7 +1,7 @@
 """An icon in the desktop's tray, the standard way (StatusNotifierItem, with com.canonical.dbusmenu for the right click). Doorman and
 Porchlight share this file. Debian's ready libraries for it want GTK 2 or 3, which does not go into one program with GTK 4; this needs
 only the session bus. Where nothing shows a tray (a phone's own shell) it waits quietly, and it comes back with a restarted panel."""
-import os, time
+import os
 from gi.repository import Gio, GLib
 
 WATCHER, ITEM, MENU = "org.kde.StatusNotifierWatcher", "org.kde.StatusNotifierItem", "com.canonical.dbusmenu"
@@ -28,19 +28,6 @@ XML = f"""<node><interface name="{ITEM}">
 {method("Event", "i s v u")}{method("EventGroup", "a(isvu)", "ai")}{method("AboutToShow", "i", "b")}
 {method("AboutToShowGroup", "ai", "ai ai")}
 </interface></node>"""
-
-
-class Front:
-    """Is the window in front? Also a moment after it was: some panels take the focus with the click on the icon."""
-    def __init__(self, window):
-        self.window, self.left = window, 0
-        window.connect("notify::is-active", self._change)
-
-    def _change(self, window, _what):
-        self.left = 0 if window.is_active() else time.monotonic()
-
-    def now(self):
-        return self.window.get_visible() and (self.window.is_active() or time.monotonic() - self.left < .5)
 
 
 class Tray:
