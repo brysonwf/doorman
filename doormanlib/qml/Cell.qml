@@ -128,7 +128,7 @@ Item {
         radius: height / 2
         color: root.you ? look.them : look.you               // who reacted is the other one
         border { width: 2; color: look.page }
-        Controls.Label { id: signs; anchors.centerIn: parent; text: root.signs.replace(/\u2764\uFE0F?/g, "\u2764\uFE0F") }
+        Controls.Label { id: signs; anchors.centerIn: parent; text: root.signs.replace(/\u2764\uFE0F?/g, "\u2764\uFE0F"); color: root.you ? look.ink : "#ffffff" }
     }
 
     Controls.Menu {
