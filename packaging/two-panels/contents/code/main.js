@@ -3,6 +3,9 @@
 // Another program takes one of the screens: Doorman goes to one page on the other, until it is opened again or is alone.
 const PANEL = /^(DSI|eDP)/;
 const known = [];
+const check = new QTimer();
+check.interval = 500;
+check.singleShot = true;
 let shared = false;                    // another program has one of the screens
 let busy = false;
 
@@ -59,10 +62,19 @@ function lower() {
             w.frameGeometry = { x: now.x, y: area(two[0]).y, width: now.width, height: area(two[0]).height };
         }));
 }
-const check = new QTimer();
-check.interval = 500;
-check.singleShot = true;
-check.timeout.connect(lower);
+check.timeout.connect(() => { lower(); wake(); });
+
+// When a screen comes, KWin 6.3.6 now and then forgets to tell the window that it may draw again. Doorman has heard its new size and waits
+// for that, as wide as before, until something redraws it (seen 1 time in 4 in the pretend Duo, 2026-12-30). A blink nobody sees does.
+let tries = 0;
+function wake() {
+    const two = panels();
+    const asleep = !two || shared ? [] : known.filter(w => w.maximizeMode === 3 && !w.fullScreen && !w.minimized && !w.move && !w.resize);
+    if (!asleep.length || tries >= 5) return;
+    tries++;
+    asleep.forEach(w => { const o = w.opacity; w.opacity = o * 0.99; w.opacity = o; place(w); });
+    check.start();
+}
 
 function placeAll() { known.forEach(place); }
 
@@ -102,7 +114,7 @@ workspace.windowActivated.connect(w => {
 const later = new QTimer();
 later.interval = 400;
 later.singleShot = true;
-later.timeout.connect(placeAll);
+later.timeout.connect(() => { tries = 0; placeAll(); check.start(); });
 workspace.screensChanged.connect(() => later.start());
 workspace.virtualScreenGeometryChanged.connect(() => later.start());
 workspace.windowList().forEach(take);
