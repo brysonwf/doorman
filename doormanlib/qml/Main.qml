@@ -105,6 +105,15 @@ Kirigami.ApplicationWindow {
             }
         }
     }
+    // The pages that were left go once they are out of sight. Not with Kirigami's popHiddenPages: it also drops one that is still sliding in
+    Connections {
+        target: root.pageStack.columnView
+        function onVisibleItemsChanged() { Qt.callLater(root.tidy) }
+    }
+    function tidy() {
+        if (!both && pageStack.columnView.trailingVisibleItem === pageStack.currentItem && pageStack.currentIndex < pageStack.depth - 1)
+            arrange()
+    }
 
     // Over both screens KWin makes the window one screen wide for a moment whenever the phone's keyboard comes or goes, and the script
     // makes it wide again: wait for that, or what was meant for the message is typed into the search
@@ -126,7 +135,6 @@ Kirigami.ApplicationWindow {
     }
 
     pageStack.defaultColumnWidth: both ? Math.min(Math.floor(width / 2), 508) : width
-    pageStack.popHiddenPages: !both
     pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.ToolBar
     pageStack.globalToolBar.showNavigationButtons: both ? Kirigami.ApplicationHeaderStyle.NoNavigationButtons : Kirigami.ApplicationHeaderStyle.ShowBackButton
     // The tool bar is as high as a finger needs (9 mm on a Surface Duo for the call button)
@@ -147,7 +155,7 @@ Kirigami.ApplicationWindow {
         parent: root.pageStack
         z: 100
         visible: !root.both && root.pageStack.currentIndex > 0
-        width: height
+        width: Kirigami.Units.gridUnit * 2.5
         height: root.pageStack.globalToolBar.preferredHeight
         onPressed: mouse => {                              // the arrow itself is Kirigami's button
             const arrow = Kirigami.Units.iconSizes.medium / 2

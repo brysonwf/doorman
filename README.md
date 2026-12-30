@@ -85,7 +85,8 @@ seconds for the sound before it speaks. OpenDuo fixed this on 2026-12-24; an old
 
 ## How it works
 
-`doorman` (Python, PyGObject) runs in the background and starts the lines; `doorman-window` (GTK 4, libadwaita) is the app.
+`doorman` (Python, PyGObject) runs in the background and starts the lines; `doorman-window` (Qt 6 and Kirigami,
+KDE's toolkit, with PySide6) is the app: its pages are in `doormanlib/qml`, what they ask and tell is `doormanlib/backend.py`.
 `doormanlib/screener.py` is the call flow, the same for every line. Each line is one file: `modem.py` (ModemManager on D-Bus) and
 `sip.py` (baresip's control port). To add one, write a class with `name` and the methods `ringing accept hangup play record stop take`
 (see `doormanlib/__init__.py`).
@@ -108,7 +109,7 @@ seconds for the sound before it speaks. OpenDuo fixed this on 2026-12-24; an old
     python3 test/test_sip.py          # real SIP calls from an Asterisk PBX (see its docstring)
     sh test/test_incall.sh            # the Duo 2: sound into calls and recording them, without a phone
 
-`tools/window-demo.sh OUT.png idle` draws the window with sample data.
+`tools/pictures.py OUT phone light` draws every page of the window with sample data.
 
 ## Also here
 

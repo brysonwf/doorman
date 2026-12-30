@@ -32,15 +32,15 @@ FormCard.FormCardPage {
         }
         Repeater {
             model: root.options.numbers
-            delegate: FormCard.FormSpinBoxDelegate {
+            delegate: NumberLine {
                 required property int index
                 required property var modelData
-                label: modelData.title
+                text: modelData.title
                 from: modelData.low
                 to: modelData.high
-                stepSize: modelData.step
+                step: modelData.step
                 value: root.options.values[index]
-                onValueChanged: root.options.number(index, value)
+                onChanged: value => root.options.number(index, value)
             }
         }
     }

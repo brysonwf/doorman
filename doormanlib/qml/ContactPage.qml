@@ -34,6 +34,21 @@ FormCard.FormCardPage {
         backend.keep(number, { name: name.text, email: email.text, address: address.text, notes: notes.text })
     }
 
+    // The field being typed in stays in sight when the phone's keyboard makes the window lower
+    readonly property Item typing: [name, email, address, notes].find(f => f.fieldActiveFocus) ?? null
+    function show() {
+        if (!typing)
+            return
+        const top = typing.mapToItem(flickable.contentItem, 0, 0).y
+        const least = top + typing.height - flickable.height
+        flickable.contentY = Math.max(0, Math.min(Math.max(flickable.contentY, least), top))
+    }
+    onTypingChanged: Qt.callLater(show)
+    Connections {
+        target: root.flickable
+        function onHeightChanged() { Qt.callLater(root.show) }
+    }
+
     title: "Contact"
     actions: Kirigami.Action {
         visible: root.beside
@@ -83,10 +98,10 @@ FormCard.FormCardPage {
 
     FormCard.FormCard {
         Layout.topMargin: Kirigami.Units.gridUnit
-        FormCard.FormTextFieldDelegate { id: name; label: "Name" }
-        FormCard.FormTextFieldDelegate { id: email; label: "Email"; inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase }
-        FormCard.FormTextFieldDelegate { id: address; label: "Address" }
-        FormCard.FormTextFieldDelegate { id: notes; label: "Notes" }
+        Field { id: name; label: "Name" }
+        Field { id: email; label: "Email"; inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase }
+        Field { id: address; label: "Address" }
+        Field { id: notes; label: "Notes" }
     }
 
     FormCard.FormCard {

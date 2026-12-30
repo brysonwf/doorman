@@ -21,20 +21,30 @@ Kirigami.ScrollablePage {
 
     title: "Doorman"
     readonly property var orders: [{ key: "recent", words: "Recent" }, { key: "name", words: "Name" }]
-    actions: [
-        Kirigami.Action {
+    titleDelegate: RowLayout {                             // not Kirigami's actions: they stand closer together than fingers need
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.mediumSpacing
+        Kirigami.Heading {
+            Layout.fillWidth: true
+            text: root.title
+            elide: Text.ElideRight
+        }
+        Controls.ToolButton {
+            implicitHeight: Kirigami.Units.gridUnit * 2.5
             icon.name: "view-sort"
             text: root.orders.find(o => o.key === root.backend.order).words
-            tooltip: "Sort by " + (root.backend.order === "name" ? "the newest" : "name")
-            onTriggered: root.backend.sort(root.backend.order === "name" ? "recent" : "name")
-        },
-        Kirigami.Action {
+            Controls.ToolTip.text: "Sort by " + (root.backend.order === "name" ? "the newest" : "name")
+            Controls.ToolTip.visible: hovered && root.marks
+            Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+            onClicked: root.backend.sort(root.backend.order === "name" ? "recent" : "name")
+        }
+        Controls.ToolButton {
+            implicitHeight: Kirigami.Units.gridUnit * 2.5
             icon.name: "settings-configure"
             text: "Settings"
-            displayHint: Kirigami.DisplayHint.IconOnly
-            onTriggered: root.settings()
+            onClicked: root.settings()
         }
-    ]
+    }
 
     header: Controls.Control {
         padding: Kirigami.Units.largeSpacing

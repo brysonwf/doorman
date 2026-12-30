@@ -24,7 +24,7 @@ Controls.ToolBar {
 
     position: Controls.ToolBar.Footer
     contentItem: RowLayout {
-        spacing: Kirigami.Units.smallSpacing
+        spacing: Kirigami.Units.mediumSpacing
         Controls.ToolButton {
             visible: !root.backend.held
             enabled: root.backend.real

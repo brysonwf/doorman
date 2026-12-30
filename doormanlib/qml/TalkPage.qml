@@ -22,12 +22,12 @@ Kirigami.ScrollablePage {
     title: backend.name
     titleDelegate: RowLayout {
         Layout.fillWidth: true
-        Layout.fillHeight: true
-        spacing: Kirigami.Units.smallSpacing
+        spacing: Kirigami.Units.mediumSpacing
         Controls.ToolButton {
             id: name
             Layout.fillWidth: true
-            Layout.fillHeight: true
+            Layout.leftMargin: root.beside ? 0 : Kirigami.Units.largeSpacing       // clear of the arrow back
+            implicitHeight: Kirigami.Units.gridUnit * 3
             enabled: root.backend.real
             text: root.backend.name
             onClicked: root.contact()
@@ -45,7 +45,7 @@ Kirigami.ScrollablePage {
             }
         }
         Controls.ToolButton {
-            Layout.fillHeight: true
+            implicitHeight: Kirigami.Units.gridUnit * 3
             visible: root.backend.real
             enabled: !root.backend.busy
             focusPolicy: Qt.NoFocus
